@@ -1,6 +1,11 @@
 package it.registroolio.app;
 
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.pm.PackageManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
@@ -34,6 +39,8 @@ import java.io.OutputStream;
 public class MainActivity extends Activity {
 
     private static final int REQ_FILE = 1;
+    private static final int REQ_NOTIFICHE = 2;
+    private static final String CANALE = "avvisi";
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
 
@@ -87,6 +94,12 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+
+        // Notifiche degli avvisi: canale e permesso (Android 13+ chiede il consenso all'utente)
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) nm.createNotificationChannel(new NotificationChannel(CANALE, "Avvisi e scadenze", NotificationManager.IMPORTANCE_DEFAULT));
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFICHE);
         web.loadUrl("file:///android_asset/index.html");
 
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -120,6 +133,31 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openUrl(String url) {
             if (url != null && url.startsWith("https://")) runOnUiThread(() -> apriEsterno(url));
+        }
+
+        /** Mostra una notifica di sistema (avvisi e scadenze). Toccandola si apre l'app. Ritorna "ok" o il motivo. */
+        @JavascriptInterface
+        public String notifica(String id, String titolo, String testo) {
+            try {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return "permesso negato";
+                Intent apri = new Intent(MainActivity.this, MainActivity.class);
+                apri.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, apri, PendingIntent.FLAG_IMMUTABLE);
+                Notification n = new Notification.Builder(MainActivity.this, CANALE)
+                        .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                        .setContentTitle(titolo)
+                        .setContentText(testo)
+                        .setStyle(new Notification.BigTextStyle().bigText(testo))
+                        .setContentIntent(pi)
+                        .setAutoCancel(true)
+                        .build();
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                if (nm == null) return "servizio non disponibile";
+                nm.notify(id.hashCode(), n);
+                return "ok";
+            } catch (Exception e) {
+                return e.toString();
+            }
         }
 
         /** Copia un testo negli appunti del telefono. Ritorna "ok" o l'errore. */
