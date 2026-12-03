@@ -1,6 +1,8 @@
 package it.registroolio.app;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -14,6 +16,7 @@ import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -57,7 +60,15 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            // I collegamenti a siti esterni (es. portale SIAN) si aprono nel browser del telefono, non dentro l'app.
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                String u = req.getUrl().toString();
+                if (u.startsWith("https://") || u.startsWith("http://")) { apriEsterno(u); return true; }
+                return false;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -98,8 +109,30 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void apriEsterno(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+    }
+
     /** Funzioni chiamabili dalla pagina come window.AndroidBridge.* */
     public class Bridge {
+
+        /** Apre un indirizzo https nel browser del telefono (es. il portale SIAN). */
+        @JavascriptInterface
+        public void openUrl(String url) {
+            if (url != null && url.startsWith("https://")) runOnUiThread(() -> apriEsterno(url));
+        }
+
+        /** Copia un testo negli appunti del telefono. Ritorna "ok" o l'errore. */
+        @JavascriptInterface
+        public String copy(String text) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("Registro Olio", text));
+                return "ok";
+            } catch (Exception e) {
+                return e.toString();
+            }
+        }
 
         @JavascriptInterface
         public void exitApp() {
