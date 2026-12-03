@@ -94,6 +94,11 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 .cpl .r.bad{background:#fde8e6}.cpl .er{grid-column:1/-1;margin:0;color:var(--err);font-weight:700;font-size:16px}.cpl .r .inp{margin:0}
 .cpb{border:2px solid var(--line);background:#f4f1e6;border-radius:12px;min-height:48px;padding:0 14px;font-weight:700;font-size:17px}.cpb.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .okbox{background:#e6f2df;border:2px solid #9cc68c;border-radius:16px;padding:12px 16px;margin:12px 0;font-size:18px}
+.avb{display:block;width:100%;text-align:left;background:#fff6d6;border:3px solid var(--gold);border-radius:18px;padding:14px 16px;margin:0 0 14px;font-size:19px;line-height:1.35}
+.avb.urg{background:#fde8e6;border-color:var(--err)}.avb small{display:block;color:var(--mut);font-size:15px;margin-top:4px}
+.st.w{background:#fff0c2;color:#7a5600}.avc.urgente{border-color:#e9a59c}.avc.importante{border-color:#ecd48a}
+.avd{background:var(--card);border:2px solid var(--line);border-left:8px solid #b9c08f;border-radius:18px;padding:16px}.avd.importante{border-left-color:var(--gold)}.avd.urgente{border-left-color:var(--err)}
+.avd h2{font-size:24px;margin:10px 0 4px}.avd .st{font-size:15px;font-weight:700;padding:4px 8px;border-radius:8px}.avt{white-space:pre-wrap;font-size:20px}
 @media(min-width:520px){.tile{font-size:28px}}
 </style>
 </head>
@@ -422,6 +427,48 @@ function daopRighe(d) {
   return out;
 }
 
+/* ===== Avvisi e scadenze del registro (comune a telefono e gestionale) ===== */
+const AVV_LIV = { info: 'Informazione', importante: 'Importante', urgente: 'Urgente' };
+// Termine per registrare le operazioni sul SIAN: 3 giorni lavorativi (DM MASAF 28/10/2026, GU n. 276 del 26/11/2026, in vigore dal 27/11/2026).
+const REG_GIORNI = 3;
+// Scelta prudente: il sabato conta come giorno lavorativo, così la scadenza non viene mai indicata più tardi del dovuto.
+const SABATO_LAVORATIVO = true;
+const REG_FONTI = [['Portale SIAN', 'https://www.sian.it'], ['MASAF · ICQRF', 'https://www.masaf.gov.it'], ['AGEA', 'https://www.agea.gov.it']];
+const avvIt = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
+function pasqua(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mese = Math.floor((h + l - 7 * m + 114) / 31), giorno = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mese - 1, giorno, 12);
+}
+function festivo(d) {
+  const md = `${d.getMonth() + 1}-${d.getDate()}`;
+  if (['1-1', '1-6', '4-25', '5-1', '6-2', '8-15', '11-1', '12-8', '12-25', '12-26'].includes(md)) return true;
+  const p = pasqua(d.getFullYear()); p.setDate(p.getDate() + 1); // lunedì dell'Angelo
+  return p.getMonth() === d.getMonth() && p.getDate() === d.getDate();
+}
+const lavorativo = d => d.getDay() !== 0 && (SABATO_LAVORATIVO || d.getDay() !== 6) && !festivo(d);
+function scadenzaReg(iso) {
+  const d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); let n = 0;
+  while (n < REG_GIORNI) { d.setDate(d.getDate() + 1); if (lavorativo(d)) n++; }
+  return riepIso(d);
+}
+const DA_REGISTRARE = ['bozza', 'da_inviare', 'esportata'];
+// stato della scadenza di un movimento non ancora registrato sul SIAN
+function statoScad(iso, oggi = riepIso(new Date())) {
+  const s = scadenzaReg(iso), dom = new Date(oggi + 'T12:00:00'); dom.setDate(dom.getDate() + 1);
+  if (s < oggi) return { s, liv: 'scaduto', txt: 'scaduto il ' + avvIt(s) };
+  if (s === oggi) return { s, liv: 'oggi', txt: 'scade oggi' };
+  if (s === riepIso(dom)) return { s, liv: 'domani', txt: 'scade domani' };
+  return { s, liv: 'ok', txt: 'entro il ' + avvIt(s) };
+}
+function scadenzeOps(ops, oggi = riepIso(new Date())) {
+  return ops.filter(o => DA_REGISTRARE.includes(o.stato) && o.data).map(o => ({ op: o, ...statoScad(o.data, oggi) })).sort((a, b) => a.s.localeCompare(b.s));
+}
+// riassunto per avvisi automatici: { scaduti, oggi, domani }
+function riassScad(sc) { return { scaduti: sc.filter(x => x.liv === 'scaduto').length, oggi: sc.filter(x => x.liv === 'oggi').length, domani: sc.filter(x => x.liv === 'domani').length }; }
+const avvNonLetti = (avv, letti) => { const L = new Set(letti.map(x => x.avviso_id || x)); return avv.filter(a => a.pubblicato !== false && !L.has(a.id)); };
+
 </script>
 <script>
 {
@@ -457,6 +504,9 @@ const API = window.__MAPI__ || {
   push: rows => q(sb.from('operazioni').upsert(rows, { onConflict: 'uid', ignoreDuplicates: true })),
   pushLotti: rows => q(sb.from('lotti').upsert(rows, { onConflict: 'stabilimento_id,codice', ignoreDuplicates: true })),
   delOp: id => q(sb.from('operazioni').delete().eq('id', id)),
+  avvisi: () => q(sb.from('avvisi').select('*').eq('pubblicato', true).order('creato_il', { ascending: false }).limit(60)),
+  letti: () => q(sb.from('avvisi_letti').select('avviso_id')),
+  leggi: id => q(sb.from('avvisi_letti').upsert({ avviso_id: id }, { onConflict: 'profilo_id,avviso_id', ignoreDuplicates: true })),
   daopList: st => q(sb.from('daop').select('*').eq('stabilimento_id', st).order('creato_il', { ascending: false }).limit(100)),
   daopIns: row => q(sb.from('daop').insert(row).select().single()),
   daopUpd: (id, row) => q(sb.from('daop').update(row).eq('id', id).select().single()),
@@ -506,7 +556,9 @@ async function refresh() {
     S.ops = ops;
     applyStab();
   }
+  try { const [av, le] = await Promise.all([API.avvisi(), API.letti()]); S.avv = av; S.letti = le.map(x => x.avviso_id); } catch (e) { S.avv = S.avv || []; S.letti = S.letti || []; }
   S.lastRefresh = new Date().toISOString(); online = true;
+  setTimeout(notificaNuovi, 0);
   save(); return true;
 }
 async function sync() {
@@ -647,7 +699,7 @@ function header() {
   } else if (['login', 'wait', 'choose'].includes(V.view)) {
     h.innerHTML = `<h1>Registro Olio<small>${V.view === 'choose' ? 'scegli lo stabilimento' : 'accesso'}</small></h1>`;
   } else {
-    const t = V.view === 'flow' ? FLOWS[V.flow].title : V.view === 'altro' || V.view === 'form' ? 'Altra operazione' : { list: 'Registrazioni', send: 'Invio', settings: 'Impostazioni', detail: 'Registrazione', riep: 'Riepiloghi', daop: 'DAOP', daopShow: 'Scheda DAOP', daopEmit: 'DAOP emesso', daopEsito: 'Esito DAOP' }[V.view] || '';
+    const t = V.view === 'flow' ? FLOWS[V.flow].title : V.view === 'altro' || V.view === 'form' ? 'Altra operazione' : { list: 'Registrazioni', send: 'Invio', settings: 'Impostazioni', detail: 'Registrazione', riep: 'Riepiloghi', avvisi: 'Avvisi', avviso: 'Avviso', daop: 'DAOP', daopShow: 'Scheda DAOP', daopEmit: 'DAOP emesso', daopEsito: 'Esito DAOP' }[V.view] || '';
     h.innerHTML = `<button class="hbtn" id="hBack" aria-label="Indietro">‹</button><h1>${esc(t)}</h1><button class="hbtn" id="hHome" aria-label="Home" style="font-size:20px">⌂</button>`;
     $('#hBack').onclick = () => { if (!back()) home(); };
     $('#hHome').onclick = home;
@@ -665,7 +717,9 @@ function toggleMenu() {
   if (closeMenu()) return;
   const el = document.createElement('div'); el.id = 'menu'; el.className = 'menu';
   const pend = S.queue.length;
+  const nAv = avvNonLetti(S.avv || [], S.letti || []).length;
   el.innerHTML = `<div class="mbox" role="menu">
+    <button role="menuitem" data-g="avvisi"><b>Avvisi${nAv ? ` · ${nAv} nuovi` : ''}</b><small>comunicazioni e scadenze del registro</small></button>
     <button role="menuitem" data-g="riep"><b>Riepiloghi e conteggi</b><small>olive, olio, lotti per periodo</small></button>
     <button role="menuitem" data-g="daop"><b>DAOP · documento di trasporto</b><small>prepara e copia sul portale SIAN</small></button>
     <button role="menuitem" data-g="list"><b>Registrazioni</b><small>elenco dei movimenti</small></button>
@@ -679,7 +733,7 @@ function render() {
   if (!S.user && V.view !== 'login') V = { view: 'login', mode: V.mode || 'login' };
   header();
   const m = $('#mn');
-  const views = { home: vHome, flow: vFlow, list: vList, detail: vDetail, send: vSend, settings: vSettings, altro: vAltro, form: vForm, login: vLogin, wait: vWait, choose: vChoose, riep: vRiep, daop: vDaop, daopShow: vDaopShow, daopEmit: vDaopEmit, daopEsito: vDaopEsito };
+  const views = { home: vHome, flow: vFlow, list: vList, detail: vDetail, send: vSend, settings: vSettings, altro: vAltro, form: vForm, login: vLogin, wait: vWait, choose: vChoose, riep: vRiep, avvisi: vAvvisi, avviso: vAvviso, daop: vDaop, daopShow: vDaopShow, daopEmit: vDaopEmit, daopEsito: vDaopEsito };
   (views[V.view] || vHome)(m);
 }
 
@@ -690,12 +744,14 @@ function vHome(m) {
   const oggi = new Date().toISOString().slice(0, 10);
   const nOggi = S.ops.filter(o => o.data === oggi).length + S.queue.filter(o => o.data === oggi && o.stabilimento_id === S.stabId).length;
   m.innerHTML = (S.syncErr ? `<div class="warn">${esc(S.syncErr)}. Le registrazioni restano sul telefono e partono appena possibile.</div>` : '') +
+    bannerAvvisi() +
     (!canWrite ? `<div class="warn">Il tuo account è in sola lettura: puoi consultare ma non registrare.</div>` : '') +
     `<div class="tiles">` + Object.entries(FLOWS).filter(([, f]) => !f.hidden).map(([k, f]) => `<button class="tile ${f.cls}" data-f="${k}" ${canWrite ? '' : 'disabled'}>${f.icon}<span>${f.title}<small>${{ arrivo: 'olive conferite o acquistate', molitura: 'olive molite e olio prodotto', uscita: 'vendita di olio sfuso', imbott: 'confezionamento in bottiglie' }[k]}</small></span></button>`).join('') +
     `<button class="tile t5" id="other" ${canWrite ? '' : 'disabled'}>${I.plus}<span>Altra operazione<small>tutti i codici SIAN</small></span></button></div>
     <div class="row2"><button class="sq" id="goList"><b>${nOggi}</b>Registrazioni di oggi</button><button class="sq" id="goSend"><b>${S.queue.length}</b>Da inviare</button></div>`;
   m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => startFlow(b.dataset.f));
   $('#other').onclick = () => go({ view: 'altro' });
+  if ($('#avB')) $('#avB').onclick = () => go({ view: 'avvisi' });
   $('#goList').onclick = () => go({ view: 'list' });
   $('#goSend').onclick = () => go({ view: 'send' });
   bar(null);
@@ -877,6 +933,54 @@ function vRiep(m) {
     .catch(() => { const ops = S.ops.filter(o => o.data >= P.from && o.data <= P.to); V.res = { per: key, ops, parz: true }; show([...ops, ...local], true); });
 }
 
+/* ---------- avvisi e scadenze ---------- */
+const puoRegistrare = () => S.me && ['admin', 'operatore'].includes(S.me.ruolo);
+function scadStab() {
+  const loc = S.queue.filter(x => x.stabilimento_id === S.stabId).map(x => ({ ...x, stato: 'da_inviare' }));
+  return scadenzeOps([...loc, ...S.ops]);
+}
+function bannerAvvisi() {
+  const nuovi = avvNonLetti(S.avv || [], S.letti || []), r = riassScad(scadStab()), urg = nuovi.filter(a => a.livello !== 'info').length;
+  const righe = [nuovi.length ? `<b>${nuovi.length === 1 ? '1 avviso nuovo' : nuovi.length + ' avvisi nuovi'}</b>${urg ? ` · ${urg} ${urg === 1 ? 'importante' : 'importanti'}` : ''}` : '',
+    r.scaduti || r.oggi ? `Registro SIAN: ${[r.scaduti ? `<b>${r.scaduti}</b> ${r.scaduti === 1 ? 'movimento' : 'movimenti'} con termine scaduto` : '', r.oggi ? `<b>${r.oggi}</b> da registrare entro oggi` : ''].filter(Boolean).join(', ')}` : ''].filter(Boolean);
+  return righe.length ? `<button class="avb ${urg || r.scaduti ? 'urg' : ''}" id="avB">${righe.join('<br>')}<small>Tocca per leggere</small></button>` : '';
+}
+function notificaNuovi() {
+  if (!window.AndroidBridge || !AndroidBridge.notifica || !S.user) return;
+  const prima = !S.notif; S.notif = S.notif || [];
+  const nuovi = avvNonLetti(S.avv || [], S.letti || []).filter(a => !S.notif.includes(a.id));
+  const da = prima ? nuovi.filter(a => a.livello !== 'info') : nuovi;
+  da.slice(0, 3).forEach(a => { try { AndroidBridge.notifica(a.id, (a.livello === 'urgente' ? '⚠ ' : '') + a.titolo, a.testo || 'Apri Registro Olio per leggere l\'avviso'); } catch (e) {} });
+  if (da.length > 3) try { AndroidBridge.notifica('altri', 'Registro Olio', `Altri ${da.length - 3} avvisi nuovi`); } catch (e) {}
+  S.notif.push(...nuovi.map(a => a.id));
+  const oggi = riepIso(new Date()), r = riassScad(scadStab());
+  if (puoRegistrare() && (r.scaduti || r.oggi) && S.notScad !== oggi) {
+    try { AndroidBridge.notifica('scad-' + oggi, 'Registro SIAN: movimenti in scadenza', `${stabCorr() ? stabCorr().denominazione + ': ' : ''}${r.oggi ? r.oggi + ' da registrare entro oggi' : ''}${r.oggi && r.scaduti ? ', ' : ''}${r.scaduti ? r.scaduti + ' con termine scaduto' : ''}.`); } catch (e) {}
+    S.notScad = oggi;
+  }
+  save();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.user) refresh().then(() => { if (['home', 'avvisi'].includes(V.view)) render(); }).catch(() => {}); });
+async function segnaLetto(id) { if ((S.letti || []).includes(id)) return; S.letti = [...(S.letti || []), id]; save(); try { await API.leggi(id); } catch (e) {} }
+const AVV_ST = { info: 'p', importante: 'w', urgente: 'e' };
+function vAvvisi(m) {
+  const sc = scadStab(), r = riassScad(sc), L = new Set(S.letti || []), av = S.avv || [];
+  const urg = sc.filter(x => x.liv !== 'ok');
+  m.innerHTML = (sc.length ? `<p class="sec-t" style="margin-top:4px">Registrazione sul SIAN</p><div class="${r.scaduti || r.oggi ? 'warn' : 'okbox'}">${sc.length} ${sc.length === 1 ? 'movimento non ancora registrato' : 'movimenti non ancora registrati'} sul SIAN.${r.scaduti ? `<br><b>${r.scaduti}</b> con termine scaduto.` : ''}${r.oggi ? `<br><b>${r.oggi}</b> da registrare entro oggi.` : ''}${r.domani ? `<br>${r.domani} entro domani.` : ''}</div>` +
+      (urg.length ? `<div class="list">${urg.slice(0, 8).map(x => `<button class="op" data-u="${esc(x.op.uid || x.op.id)}"><span class="c">${esc(x.op.codice)}</span><span class="d"><b>${esc((OPS[x.op.codice] || {}).d || x.op.codice)}</b><small>${x.op.numero ? 'n. ' + esc(x.op.numero) + ' · ' : ''}del ${avvIt(x.op.data)}</small></span><span class="st ${x.liv === 'domani' ? 'p' : 'e'}">${x.txt}</span></button>`).join('')}</div>` : '') +
+      `<p class="hint">Termine: ${REG_GIORNI} giorni lavorativi dalla data dell'operazione. La registrazione sul SIAN la fa chi gestisce il registro.</p>` : '') +
+    `<p class="sec-t">Avvisi</p>` + (av.length ? av.map(a => `<button class="op avc ${a.livello}" data-a="${a.id}" style="margin-bottom:10px"><span class="d"><b>${L.has(a.id) ? '' : '● '}${esc(a.titolo)}</b><small>${avvIt(a.creato_il)}${a.scadenza ? ' · scadenza ' + avvIt(a.scadenza) : ''}</small></span><span class="st ${AVV_ST[a.livello]}">${AVV_LIV[a.livello]}</span></button>`).join('') : `<div class="empty">Nessun avviso.</div>`);
+  m.querySelectorAll('[data-a]').forEach(b => b.onclick = () => go({ view: 'avviso', id: b.dataset.a }));
+  m.querySelectorAll('[data-u]').forEach(b => b.onclick = () => go({ view: 'detail', uid: b.dataset.u }));
+  bar(avvNonLetti(av, S.letti || []).length ? [{ t: 'Segna tutti come letti', cls: 'sec', fn: async () => { for (const a of avvNonLetti(av, S.letti || [])) await segnaLetto(a.id); render(); } }] : null);
+}
+function vAvviso(m) {
+  const a = (S.avv || []).find(x => x.id === V.id); if (!a) { if (!back()) home(); return; }
+  segnaLetto(a.id);
+  m.innerHTML = `<div class="avd ${a.livello}"><span class="st ${AVV_ST[a.livello]}">${AVV_LIV[a.livello]}</span><h2>${esc(a.titolo)}</h2><p class="hint">${avvIt(a.creato_il)}${a.scadenza ? ' · <b>scadenza ' + avvIt(a.scadenza) + '</b>' : ''}</p>${a.testo ? `<p class="avt">${esc(a.testo)}</p>` : ''}</div>`;
+  bar(a.link ? [{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }, { t: 'Apri il collegamento', fn: () => apriUrl(a.link) }] : [{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }]);
+}
+
 /* ---------- DAOP ---------- */
 const stabDati = () => { const st = stabCorr() || {}; return { az: st.az || { ragione_sociale: st.azNome, cuaa: st.cuaa }, stab: st.raw || {} }; };
 const oraTra = min => { const d = new Date(Date.now() + min * 60000); d.setSeconds(0); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
@@ -886,7 +990,8 @@ function copia(v) {
   if (!ok) { const t = document.createElement('textarea'); t.value = v; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); }
   msg(ok ? 'Copiato ✓' : 'Copia non riuscita: tieni premuto sul testo per copiarlo', ok ? 'ok' : 'err');
 }
-function apriSian() { if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(DAOP_SIAN_URL); else window.open(DAOP_SIAN_URL, '_blank', 'noopener'); }
+function apriUrl(u) { if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(u); else window.open(u, '_blank', 'noopener'); }
+const apriSian = () => apriUrl(DAOP_SIAN_URL);
 async function nuovoDaop(dati) {
   try {
     const r = await API.daopIns({ stabilimento_id: S.stabId, dati });
