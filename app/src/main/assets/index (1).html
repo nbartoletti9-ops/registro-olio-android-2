@@ -94,6 +94,7 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 .cpl .r.bad{background:#fde8e6}.cpl .er{grid-column:1/-1;margin:0;color:var(--err);font-weight:700;font-size:16px}.cpl .r .inp{margin:0}
 .cpb{border:2px solid var(--line);background:#f4f1e6;border-radius:12px;min-height:48px;padding:0 14px;font-weight:700;font-size:17px}.cpb.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .okbox{background:#e6f2df;border:2px solid #9cc68c;border-radius:16px;padding:12px 16px;margin:12px 0;font-size:18px}
+.avsq{width:100%;margin-top:14px;flex-direction:row;gap:14px;min-height:76px}.avsq b{font-size:26px}
 .avb{display:block;width:100%;text-align:left;background:#fff6d6;border:3px solid var(--gold);border-radius:18px;padding:14px 16px;margin:0 0 14px;font-size:19px;line-height:1.35}
 .avb.urg{background:#fde8e6;border-color:var(--err)}.avb small{display:block;color:var(--mut);font-size:15px;margin-top:4px}
 .st.w{background:#fff0c2;color:#7a5600}.avc.urgente{border-color:#e9a59c}.avc.importante{border-color:#ecd48a}
@@ -748,10 +749,12 @@ function vHome(m) {
     (!canWrite ? `<div class="warn">Il tuo account è in sola lettura: puoi consultare ma non registrare.</div>` : '') +
     `<div class="tiles">` + Object.entries(FLOWS).filter(([, f]) => !f.hidden).map(([k, f]) => `<button class="tile ${f.cls}" data-f="${k}" ${canWrite ? '' : 'disabled'}>${f.icon}<span>${f.title}<small>${{ arrivo: 'olive conferite o acquistate', molitura: 'olive molite e olio prodotto', uscita: 'vendita di olio sfuso', imbott: 'confezionamento in bottiglie' }[k]}</small></span></button>`).join('') +
     `<button class="tile t5" id="other" ${canWrite ? '' : 'disabled'}>${I.plus}<span>Altra operazione<small>tutti i codici SIAN</small></span></button></div>
-    <div class="row2"><button class="sq" id="goList"><b>${nOggi}</b>Registrazioni di oggi</button><button class="sq" id="goSend"><b>${S.queue.length}</b>Da inviare</button></div>`;
+    <div class="row2"><button class="sq" id="goList"><b>${nOggi}</b>Registrazioni di oggi</button><button class="sq" id="goSend"><b>${S.queue.length}</b>Da inviare</button></div>
+    <button class="sq avsq" id="goAvv"><b>${avvNonLetti(S.avv || [], S.letti || []).length || '✓'}</b>${avvNonLetti(S.avv || [], S.letti || []).length ? 'Avvisi nuovi' : 'Avvisi: tutti letti'}</button>`;
   m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => startFlow(b.dataset.f));
   $('#other').onclick = () => go({ view: 'altro' });
   if ($('#avB')) $('#avB').onclick = () => go({ view: 'avvisi' });
+  $('#goAvv').onclick = () => go({ view: 'avvisi' });
   $('#goList').onclick = () => go({ view: 'list' });
   $('#goSend').onclick = () => go({ view: 'send' });
   bar(null);
@@ -961,6 +964,18 @@ function notificaNuovi() {
   save();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.user) refresh().then(() => { if (['home', 'avvisi'].includes(V.view)) render(); }).catch(() => {}); });
+// controllo degli avvisi nuovi ogni 2 minuti mentre l'app è aperta
+async function aggiornaAvvisi() {
+  if (!S || !S.user || !S.me || S.me.stato !== 'attivo' || document.visibilityState !== 'visible') return false;
+  try {
+    const [av, le] = await Promise.all([API.avvisi(), API.letti()]);
+    const prima = (S.avv || []).map(a => a.id + a.titolo).join();
+    S.avv = av; S.letti = le.map(x => x.avviso_id); save(); notificaNuovi();
+    if (av.map(a => a.id + a.titolo).join() !== prima && ['home', 'avvisi'].includes(V.view)) render();
+    return true;
+  } catch (e) { return false; }
+}
+setInterval(aggiornaAvvisi, 120000);
 async function segnaLetto(id) { if ((S.letti || []).includes(id)) return; S.letti = [...(S.letti || []), id]; save(); try { await API.leggi(id); } catch (e) {} }
 const AVV_ST = { info: 'p', importante: 'w', urgente: 'e' };
 function vAvvisi(m) {
@@ -972,7 +987,8 @@ function vAvvisi(m) {
     `<p class="sec-t">Avvisi</p>` + (av.length ? av.map(a => `<button class="op avc ${a.livello}" data-a="${a.id}" style="margin-bottom:10px"><span class="d"><b>${L.has(a.id) ? '' : '● '}${esc(a.titolo)}</b><small>${avvIt(a.creato_il)}${a.scadenza ? ' · scadenza ' + avvIt(a.scadenza) : ''}</small></span><span class="st ${AVV_ST[a.livello]}">${AVV_LIV[a.livello]}</span></button>`).join('') : `<div class="empty">Nessun avviso.</div>`);
   m.querySelectorAll('[data-a]').forEach(b => b.onclick = () => go({ view: 'avviso', id: b.dataset.a }));
   m.querySelectorAll('[data-u]').forEach(b => b.onclick = () => go({ view: 'detail', uid: b.dataset.u }));
-  bar(avvNonLetti(av, S.letti || []).length ? [{ t: 'Segna tutti come letti', cls: 'sec', fn: async () => { for (const a of avvNonLetti(av, S.letti || [])) await segnaLetto(a.id); render(); } }] : null);
+  bar([{ t: 'Aggiorna', cls: 'sec', fn: async () => { msg((await aggiornaAvvisi()) ? 'Avvisi aggiornati ✓' : 'Nessuna connessione', 'ok'); render(); } },
+    ...(avvNonLetti(av, S.letti || []).length ? [{ t: 'Tutti letti', cls: 'sec', fn: async () => { for (const a of avvNonLetti(av, S.letti || [])) await segnaLetto(a.id); render(); } }] : [])]);
 }
 function vAvviso(m) {
   const a = (S.avv || []).find(x => x.id === V.id); if (!a) { if (!back()) home(); return; }
