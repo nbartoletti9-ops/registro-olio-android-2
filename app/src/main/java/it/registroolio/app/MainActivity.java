@@ -1,0 +1,138 @@
+package it.registroolio.app;
+
+import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import java.io.OutputStream;
+
+/**
+ * Registro Olio: un'unica finestra che mostra l'interfaccia HTML inclusa in assets/index.html.
+ * I dati restano sul telefono (localStorage della WebView). Il codice nativo serve solo a:
+ *  - salvare i file esportati in Download/RegistroOlio e aprire "Condividi" (window.AndroidBridge.saveFile)
+ *  - aprire il selettore file per importare la configurazione dal PC
+ *  - gestire il tasto Indietro
+ */
+public class MainActivity extends Activity {
+
+    private static final int REQ_FILE = 1;
+    private WebView web;
+    private ValueCallback<Uri[]> fileCb;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF2F3C12);
+        // Android 15+: l'app disegna sotto barra di stato e di navigazione; lasciamo lo spazio giusto.
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+            } else {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
+            return insets;
+        });
+
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setTextZoom(100);
+        web.setWebViewClient(new WebViewClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = callback;
+                try {
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    fileCb = null;
+                    return false;
+                }
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+        web.loadUrl("file:///android_asset/index.html");
+
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // La pagina torna alla schermata precedente; dalla home chiude l'app.
+        web.evaluateJavascript("window.androidBack?window.androidBack():AndroidBridge.exitApp()", null);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE && fileCb != null) {
+            fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            fileCb = null;
+        }
+    }
+
+    /** Funzioni chiamabili dalla pagina come window.AndroidBridge.* */
+    public class Bridge {
+
+        @JavascriptInterface
+        public void exitApp() {
+            runOnUiThread(MainActivity.this::finish);
+        }
+
+        /** Salva il file (contenuto in base64) in Download/RegistroOlio e apre "Condividi". Ritorna "ok" o l'errore. */
+        @JavascriptInterface
+        public String saveFile(String name, String mime, String base64) {
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/RegistroOlio");
+                ContentResolver cr = getContentResolver();
+                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) return "impossibile creare il file";
+                try (OutputStream os = cr.openOutputStream(uri)) {
+                    if (os == null) return "impossibile scrivere il file";
+                    os.write(bytes);
+                }
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.putExtra(Intent.EXTRA_SUBJECT, name);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, "Invia il file");
+                runOnUiThread(() -> startActivity(chooser));
+                return "ok";
+            } catch (Exception e) {
+                return e.toString();
+            }
+        }
+    }
+}

@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#2f3c12">
+<title>Registro Olio</title>
+<style>
+/* VOICE: attrezzo da lavoro, leggibile al sole e con le mani sporche
+   IDEA: la pulsantiera di una macchina del frantoio: pochi tasti enormi, colori che non si confondono
+   PICTURE: i quattro tasti delle operazioni quotidiane sono la schermata
+   COLOUR and TYPE: oliva scuro, giallo olio, colori pieni per tasto; caratteri di sistema grandi
+   LAYOUT: una colonna, una domanda per schermata, tasto principale sempre in basso */
+:root{--bg:#f3f1e8;--ink:#1b2109;--mut:#5a614a;--ol:#2f3c12;--gold:#e0a800;--ok:#1f7a2e;--err:#b3261e;--card:#fff;--line:#d7d2bf;
+--t1:#2e7d32;--t2:#b26a00;--t3:#1565c0;--t4:#6a3d9a;--t5:#455a64}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:20px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:var(--ol);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5;min-height:72px}
+header h1{font-size:22px;margin:0;flex:1;line-height:1.15}
+header h1 small{display:block;font-size:15px;font-weight:400;opacity:.85}
+.hbtn{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:14px;min-width:56px;height:56px;font-size:26px;display:grid;place-items:center}
+main{padding:16px;max-width:640px;margin:auto;padding-bottom:140px}
+.tiles{display:grid;gap:14px}
+.tile{display:flex;align-items:center;gap:18px;border:0;border-radius:22px;padding:18px 20px;min-height:104px;color:#fff;font-size:26px;font-weight:700;text-align:left;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.tile:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.tile svg{width:56px;height:56px;flex:none}
+.tile small{display:block;font-size:17px;font-weight:500;opacity:.92}
+.t1{background:var(--t1)}.t2{background:var(--t2)}.t3{background:var(--t3)}.t4{background:var(--t4)}.t5{background:var(--t5)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.sq{border:2px solid var(--line);background:var(--card);border-radius:20px;min-height:96px;font-size:20px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px}
+.sq b{font-size:30px;color:var(--ol)}
+.q{font-size:28px;font-weight:800;margin:6px 0 4px;line-height:1.2}
+.hint{color:var(--mut);font-size:18px;margin:0 0 14px}
+.steps{display:flex;gap:6px;margin:0 0 14px}.steps i{flex:1;height:8px;border-radius:4px;background:var(--line)}.steps i.on{background:var(--gold)}
+.list{display:grid;gap:10px}
+.pick{border:3px solid var(--line);background:var(--card);border-radius:18px;min-height:76px;padding:12px 16px;text-align:left;font-size:22px;font-weight:700;display:flex;align-items:center;gap:12px}
+.pick small{display:block;font-size:16px;font-weight:500;color:var(--mut)}
+.pick.sel{border-color:var(--gold);background:#fff6d6}
+.pick .ck{margin-left:auto;font-size:30px;color:var(--ok)}
+.display{background:#11160a;color:#f7e9a8;border-radius:18px;padding:14px 18px;text-align:right;font:800 52px/1.1 ui-monospace,Menlo,monospace;margin-bottom:12px;min-height:84px;overflow:hidden}
+.display small{font-size:22px;color:#c9c19a;margin-left:8px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pad button{min-height:78px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-size:34px;font-weight:800}
+.pad button.fn{background:#ebe7d8;font-size:26px}
+.inp{width:100%;min-height:72px;border:3px solid var(--line);border-radius:16px;padding:12px 16px;font-size:26px;background:var(--card)}
+.inp:focus{outline:none;border-color:var(--gold)}
+label.lb{display:block;font-weight:700;margin:16px 0 6px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:2px solid var(--line);display:flex;gap:12px;z-index:6}
+.bar>*{flex:1}
+.big{min-height:80px;border:0;border-radius:20px;font-size:24px;font-weight:800;color:#fff;background:var(--ok);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.big.sec{background:#e6e1cf;color:var(--ink);flex:.6}
+.big.red{background:var(--err)}
+.big.gold{background:var(--gold);color:#1b2109}
+.big:disabled{opacity:.4}
+.sum{background:var(--card);border-radius:18px;border:2px solid var(--line);overflow:hidden}
+.sum div{display:flex;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);font-size:20px}
+.sum div:last-child{border:0}
+.sum span{color:var(--mut)}.sum b{text-align:right}
+.tog{display:flex;align-items:center;gap:14px;min-height:72px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 16px;margin-top:10px;font-weight:700}
+.tog input{width:34px;height:34px}
+.op{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:center;width:100%;text-align:left}
+.op .c{font:800 18px ui-monospace,monospace;background:#e8edd5;color:var(--ol);border-radius:10px;padding:6px 8px;flex:none}
+.op .d{flex:1}.op .d b{display:block;font-size:20px}.op .d small{color:var(--mut);font-size:16px}
+.op .st{font-size:15px;font-weight:700;padding:4px 8px;border-radius:8px;flex:none}
+.st.p{background:#fff1c2;color:#7a5600}.st.s{background:#dcefdc;color:var(--ok)}.st.e{background:#f8d7d4;color:var(--err)}
+.day{font-weight:800;color:var(--mut);margin:18px 0 8px;font-size:18px}
+.msg{position:fixed;left:16px;right:16px;bottom:120px;z-index:20;background:var(--ink);color:#fff;border-radius:16px;padding:18px;font-size:22px;font-weight:700;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.msg.ok{background:var(--ok)}.msg.err{background:var(--err)}
+.warn{background:#fff1c2;border:2px solid #e0b84a;border-radius:16px;padding:12px 16px;margin:12px 0;font-size:18px}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.sec-t{font-size:22px;font-weight:800;margin:24px 0 8px}
+.mini{display:flex;gap:10px}.mini .inp{min-height:60px;font-size:20px}
+.del{border:0;background:#f3d6d3;color:var(--err);border-radius:12px;min-width:56px;min-height:56px;font-size:22px;font-weight:800}
+.badge{background:var(--gold);color:#1b2109;border-radius:999px;padding:2px 10px;font-size:18px;margin-left:6px}
+@media(min-width:520px){.tile{font-size:28px}}
+</style>
+</head>
+<body>
+<header id="hd"></header>
+<main id="mn"></main>
+<div class="bar" id="bar" hidden></div>
+<input type="file" id="fIn" hidden>
+<script>window.__DATA__={"fields": [{"n": 1, "k": "Cuaa", "l": "CUAA impresa", "t": "AN", "len": 16}, {"n": 2, "k": "IdStabilimento", "l": "Id stabilimento/deposito", "t": "N", "len": 10}, {"n": 3, "k": "NumeOper", "l": "Numero operazione", "t": "N", "len": 10}, {"n": 4, "k": "DataOper", "l": "Data operazione", "t": "D", "len": 8}, {"n": 5, "k": "NumeDocuGiust", "l": "N. documento giustificativo", "t": "AN", "len": 10}, {"n": 6, "k": "DataDocuGiust", "l": "Data documento giustificativo", "t": "D", "len": 8}, {"n": 7, "k": "CodiOper", "l": "Codice operazione", "t": "AN", "len": 10}, {"n": 8, "k": "CodiSoggFcto", "l": "Cod. soggetto fornitore/cliente", "t": "N", "len": 10}, {"n": 9, "k": "CodiSoggComm", "l": "Cod. soggetto committente", "t": "N", "len": 10}, {"n": 10, "k": "QntaCariOlve", "l": "Carico olive (kg)", "t": "Q", "len": 13}, {"n": 11, "k": "QntaScarOlve", "l": "Scarico olive (kg)", "t": "Q", "len": 13}, {"n": 12, "k": "CodiceSilos", "l": "Recipiente di stoccaggio", "t": "AN", "len": 10}, {"n": 13, "k": "CodiceSilosDest", "l": "Recipiente di destinazione", "t": "AN", "len": 10}, {"n": 14, "k": "IdStabilimentoDest", "l": "Stabilimento prov./dest.", "t": "N", "len": 10}, {"n": 15, "k": "DescCateOlio", "l": "Categoria olio", "t": "N", "len": 2}, {"n": 16, "k": "DescCateOlioFineOper", "l": "Categoria olio fine op.", "t": "N", "len": 2}, {"n": 17, "k": "DescOrigOlioMacr", "l": "Origine macroarea", "t": "N", "len": 2}, {"n": 18, "k": "DescOrigOlioSpec", "l": "Origine specifica", "t": "AN", "len": 80}, {"n": 19, "k": "DescOrigOlioMacrFineOper", "l": "Origine macroarea fine op.", "t": "N", "len": 2}, {"n": 20, "k": "DescOrigOlioSpecFineOper", "l": "Origine specifica fine op.", "t": "AN", "len": 80}, {"n": 21, "k": "QntaCariSans", "l": "Carico sansa (kg)", "t": "Q", "len": 13}, {"n": 22, "k": "QntaScarSans", "l": "Scarico sansa (kg)", "t": "Q", "len": 13}, {"n": 23, "k": "QntaCariOlioSfus", "l": "Carico olio sfuso (kg)", "t": "Q", "len": 13}, {"n": 24, "k": "QntaScarOlioSfus", "l": "Scarico olio sfuso (kg)", "t": "Q", "len": 13}, {"n": 25, "k": "QntaCariOlioConf", "l": "Carico olio confezionato (l)", "t": "Q", "len": 13}, {"n": 26, "k": "QntaScarOlioConf", "l": "Scarico olio confezionato (l)", "t": "Q", "len": 13}, {"n": 27, "k": "QntaPerdLavo", "l": "Perdite/cali lavorazione (kg)", "t": "Q", "len": 13}, {"n": 28, "k": "LottOlio", "l": "Lotto", "t": "AN", "len": 20}, {"n": 29, "k": "DescNote", "l": "Note", "t": "AN", "len": 300}, {"n": 30, "k": "FlagLavoContTerz", "l": "Flag conto terzi", "t": "F", "len": 1}, {"n": 31, "k": "FlagIndiPrimSpre", "l": "Flag prima spremitura a freddo", "t": "F", "len": 1}, {"n": 32, "k": "FlagIndiPrimSpreFineOper", "l": "Flag prima spremitura fine op.", "t": "F", "len": 1}, {"n": 33, "k": "FlagIndiEstrFred", "l": "Flag estratto a freddo", "t": "F", "len": 1}, {"n": 34, "k": "FlagIndiEstrFredFineOper", "l": "Flag estratto a freddo fine op.", "t": "F", "len": 1}, {"n": 35, "k": "FlagBiol", "l": "Flag biologico", "t": "F", "len": 1}, {"n": 36, "k": "FlagBiolFineOper", "l": "Flag biologico fine op.", "t": "F", "len": 1}, {"n": 37, "k": "FlagConv", "l": "Flag in conversione", "t": "F", "len": 1}, {"n": 38, "k": "FlagConvFineOper", "l": "Flag in conversione fine op.", "t": "F", "len": 1}, {"n": 39, "k": "FlagNonEtic", "l": "Flag non etichettato", "t": "F", "len": 1}, {"n": 40, "k": "FlagNonEticFineOper", "l": "Flag non etichettato fine op.", "t": "F", "len": 1}, {"n": 41, "k": "DataRaccOliv", "l": "Data e ora raccolta olive", "t": "DT", "len": 17}, {"n": 42, "k": "DataMoliOliv", "l": "Data e ora molitura olive", "t": "DT", "len": 17}, {"n": 43, "k": "Annata", "l": "Annata", "t": "N", "len": 4}, {"n": 44, "k": "SeriCollDal", "l": "Serie collarini dal", "t": "AN", "len": 10}, {"n": 45, "k": "SeriCollAl", "l": "Serie collarini al", "t": "AN", "len": 10}, {"n": 46, "k": "CapaConf", "l": "Capacità confezione (l)", "t": "Q", "len": 13}, {"n": 47, "k": "DataCert", "l": "Data certificato", "t": "D", "len": 8}, {"n": 48, "k": "NumeCert", "l": "Numero certificato", "t": "AN", "len": 10}, {"n": 49, "k": "TipoRecoInvi", "l": "Tipo record (I/C)", "t": "AN", "len": 1}], "ops": [{"c": "AP", "d": "Carico olive proprie", "f": [5, 6, 10, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A1", "d": "Carico olive da ditta italiana", "f": [5, 6, 8, 9, 10, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A2", "d": "Carico olive da ditta comunitaria", "f": [5, 6, 8, 9, 10, 17, 18, 29, 35, 37], "alt": ""}, {"c": "A3", "d": "Carico olive da ditta extracomunitaria", "f": [5, 6, 8, 9, 10, 17, 18, 29, 35, 37], "alt": ""}, {"c": "A4", "d": "Carico olive da ditta italiana (altro codice)", "f": [5, 6, 8, 9, 10, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A5", "d": "Carico olive da ditta comunitaria (altro codice)", "f": [5, 6, 8, 9, 10, 17, 18, 29, 35, 37], "alt": ""}, {"c": "A6", "d": "Carico olive da ditta extracom. (altro codice)", "f": [5, 6, 8, 9, 10, 17, 18, 29, 35, 37], "alt": ""}, {"c": "A7", "d": "Carico olive da altro stabilimento proprio", "f": [5, 6, 10, 14, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A8", "d": "Reso olive da clienti", "f": [5, 6, 8, 10, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A9", "d": "Vendita olive a ditta italiana", "f": [5, 6, 8, 9, 11, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A10", "d": "Vendita olive a ditta estera", "f": [5, 6, 8, 9, 11, 17, 18, 29, 35, 37], "alt": ""}, {"c": "A11", "d": "Trasferimento olive a stabilimento proprio", "f": [5, 6, 11, 14, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A12", "d": "Scarico olive autoconsumo / non da olio", "f": [11, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A13", "d": "Perdite o cali di olive", "f": [11, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A14", "d": "Superi di olive", "f": [10, 17, 18, 29, 35, 37], "alt": ""}, {"c": "A15", "d": "Reso olive al fornitore", "f": [5, 6, 8, 11, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "A16", "d": "Cambio origine/qualifica olive", "f": [10, 11, 17, 18, 19, 20, 29, 35, 36, 37, 38, 41, 43], "alt": ""}, {"c": "B0", "d": "Scarico olive avviate alla molitura", "f": [11, 17, 18, 29, 35, 37, 41, 43], "alt": ""}, {"c": "B1", "d": "Produzione olio vergine classificato", "f": [12, 15, 17, 18, 23, 29, 31, 33, 35, 37, 41, 42, 43], "alt": ""}, {"c": "B2", "d": "Produzione olio in attesa di classificazione", "f": [12, 15, 17, 18, 23, 29, 31, 33, 35, 37, 41, 42, 43], "alt": ""}, {"c": "B3", "d": "Molitura e produzione olio (unica operazione)", "f": [11, 12, 16, 17, 18, 19, 20, 23, 29, 32, 34, 35, 36, 37, 38, 41, 42, 43], "alt": ""}, {"c": "C0", "d": "Acquisto olio da ditta italiana", "f": [5, 6, 8, 9, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/23|25/28"}, {"c": "C1", "d": "Acquisto olio da ditta comunitaria", "f": [5, 6, 8, 9, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/23|25/28"}, {"c": "C2", "d": "Acquisto olio da ditta extracomunitaria", "f": [5, 6, 8, 9, 15, 17, 18, 27, 29, 31, 33, 35, 37], "alt": "12/23|25/28"}, {"c": "C3", "d": "Carico olio da lavorazione/deposito c/o terzi", "f": [5, 6, 8, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/23|25/28"}, {"c": "C4", "d": "Carico olio da molenda", "f": [5, 6, 8, 12, 15, 17, 18, 23, 29, 31, 33, 35, 37, 43, 47, 48], "alt": ""}, {"c": "C5", "d": "Carico olio da altro stabilimento proprio", "f": [5, 6, 14, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/23|25/28"}, {"c": "C7", "d": "Reso olio sfuso da clienti", "f": [5, 6, 8, 12, 15, 17, 18, 23, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": ""}, {"c": "C8", "d": "Reso olio confezionato da clienti", "f": [5, 6, 8, 15, 17, 18, 25, 28, 27, 29, 31, 33, 35, 37, 43, 46], "alt": ""}, {"c": "C9", "d": "Certificazione olio DOP/IGP", "f": [12, 13, 15, 16, 17, 18, 19, 20, 23, 24, 29, 31, 32, 33, 34, 35, 36, 37, 38, 43, 47, 48], "alt": ""}, {"c": "C10", "d": "Carico olio lampante da recupero", "f": [12, 15, 23, 29], "alt": ""}, {"c": "S0", "d": "Vendita al consumatore finale (per lotto)", "f": [5, 6, 15, 17, 18, 26, 28, 29, 31, 33, 35, 37, 43, 44, 45, 46], "alt": ""}, {"c": "S1", "d": "Vendita olio a ditta italiana", "f": [5, 6, 8, 9, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "S2", "d": "Vendita olio a ditta comunitaria", "f": [5, 6, 8, 9, 15, 17, 18, 27, 29, 31, 33, 35, 37], "alt": "12/24|26/28"}, {"c": "S3", "d": "Vendita olio a ditta extracomunitaria", "f": [5, 6, 8, 9, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "S4", "d": "Trasferimento olio a stabilimento proprio", "f": [5, 6, 14, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "S5", "d": "Trasferimento olio al terzista", "f": [5, 6, 8, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "S6", "d": "Omaggio olio confezionato", "f": [5, 6, 8, 15, 17, 18, 26, 28, 29, 31, 33, 35, 37, 39, 43, 44, 45, 46], "alt": ""}, {"c": "S7", "d": "Scarico olio destinato ad altri usi", "f": [15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "S8", "d": "Scarico olio per autoconsumo", "f": [15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "S9", "d": "Trasferimento confezionato a punti vendita", "f": [5, 6, 15, 17, 18, 26, 28, 27, 29, 31, 33, 35, 37, 43, 44, 45, 46], "alt": ""}, {"c": "S10", "d": "Reso olio al fornitore", "f": [5, 6, 8, 9, 15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "SP", "d": "Perdite o cali di olio", "f": [15, 17, 18, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": "12/24|26/28"}, {"c": "SS", "d": "Superi di olio", "f": [15, 17, 18, 29, 31, 33, 35, 37], "alt": "12/23|25/28"}, {"c": "L", "d": "Confezionamento ed etichettatura", "f": [12, 15, 16, 17, 18, 19, 20, 24, 25, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 43, 44, 45, 46, 47, 48], "alt": ""}, {"c": "L1", "d": "Confezionamento senza etichettatura", "f": [12, 15, 16, 17, 18, 19, 20, 24, 25, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 40], "alt": ""}, {"c": "L2", "d": "Etichettatura", "f": [15, 16, 17, 18, 19, 20, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39], "alt": ""}, {"c": "M1", "d": "Movimentazione interna olio sfuso", "f": [12, 13, 15, 16, 17, 18, 19, 20, 23, 24, 27, 29, 31, 32, 33, 34, 35, 36, 37, 38, 43, 47, 48], "alt": ""}, {"c": "M2", "d": "Miscelazione con cambio origine", "f": [12, 13, 15, 16, 17, 18, 19, 20, 23, 24, 27, 29, 31, 32, 33, 34, 35, 36, 37, 38], "alt": ""}, {"c": "M3", "d": "Miscelazione per olio di oliva", "f": [12, 13, 15, 16, 17, 23, 24, 27, 29, 31, 33, 35, 37], "alt": ""}, {"c": "M4", "d": "Miscelazione per olio di sansa", "f": [12, 13, 15, 16, 17, 23, 24, 27, 29, 31, 33, 35, 37], "alt": ""}, {"c": "F", "d": "Filtrazione", "f": [12, 13, 15, 16, 17, 18, 19, 20, 23, 24, 27, 29, 31, 32, 33, 34, 35, 36, 37, 38, 43, 47, 48], "alt": ""}, {"c": "N", "d": "Cambio designazione origine nello stesso recipiente", "f": [12, 15, 16, 17, 18, 19, 20, 23, 24, 27, 29, 31, 32, 33, 34, 35, 36, 37, 38, 43, 47, 48], "alt": ""}, {"c": "O0", "d": "Classificazione olio (vergine/extravergine)", "f": [12, 15, 16, 17, 18, 23, 24, 27, 29, 31, 32, 33, 34, 35, 36, 37, 38, 43], "alt": ""}, {"c": "O1", "d": "Cambio categoria/qualifica", "f": [12, 15, 16, 17, 18, 23, 24, 27, 29, 31, 32, 33, 34, 35, 36, 37, 38, 43, 47, 48], "alt": ""}, {"c": "Q", "d": "Separazione morchie", "f": [12, 15, 17, 18, 24, 27, 29, 31, 33, 35, 37, 43, 47, 48], "alt": ""}, {"c": "X", "d": "Svuotamento olio confezionato", "f": [12, 15, 16, 17, 18, 19, 20, 23, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 43, 44, 45, 46, 47, 48], "alt": ""}, {"c": "G1", "d": "Carico sansa da ditta italiana", "f": [5, 6, 8, 9, 21, 29], "alt": ""}, {"c": "G2", "d": "Carico sansa da ditta estera", "f": [5, 6, 8, 9, 21, 29], "alt": ""}, {"c": "G3", "d": "Vendita sansa a ditta italiana", "f": [5, 6, 8, 22, 29], "alt": ""}, {"c": "G4", "d": "Vendita sansa a ditta estera", "f": [5, 6, 8, 22, 29], "alt": ""}, {"c": "G5", "d": "Trasferimento sansa a stabilimento proprio", "f": [5, 6, 14, 22, 29], "alt": ""}, {"c": "G6", "d": "Perdite o cali di sansa", "f": [22, 29], "alt": ""}, {"c": "G7", "d": "Superi di sansa", "f": [21, 29], "alt": ""}, {"c": "G8", "d": "Produzione olio di sansa greggio", "f": [12, 16, 22, 23, 29], "alt": ""}, {"c": "G9", "d": "Scarico sansa non destinata a olio", "f": [22, 29], "alt": ""}, {"c": "R1", "d": "Scarico olio avviato alla raffinazione", "f": [12, 15, 17, 18, 24, 27, 29, 31, 33, 35, 37], "alt": ""}, {"c": "R2", "d": "Carico olio da raffinazione", "f": [12, 15, 23, 27, 29], "alt": ""}, {"c": "PR", "d": "Scarico residuo impianto di raffinazione", "f": [15, 24, 29, 30], "alt": ""}, {"c": "Z", "d": "Operazione generica (note obbligatorie)", "f": [8, 10, 11, 17, 18, 21, 22, 23, 24, 25, 26, 29, 30], "alt": ""}, {"c": "CX", "d": "Ditta senza stabilimento: acquisto/carico", "f": [5, 6, 8, 15, 17, 18, 23], "alt": ""}, {"c": "SX", "d": "Ditta senza stabilimento: vendita/scarico", "f": [5, 6, 8, 15, 17, 18, 24], "alt": ""}, {"c": "CS", "d": "Ditta senza stabilimento: acquisto e vendita", "f": [5, 6, 8, 15, 17, 18, 23, 24], "alt": ""}], "core": [5, 6, 8, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 22, 23, 24, 25, 26, 28], "cat": [[1, "Olio di oliva vergine"], [2, "Olio extra vergine di oliva"], [3, "Olio in attesa di classificazione"], [4, "Olio lampante"], [5, "Olio di oliva"], [6, "Olio di oliva raffinato"], [7, "Olio di sansa di oliva"], [8, "Olio di sansa greggio"], [9, "Olio di sansa raffinato"], [10, "In lavorazione per olio di oliva raffinato"], [11, "In lavorazione per olio di sansa raffinato"]], "macro": [[1, "Italia"], [2, "Paese UE"], [3, "Unione europea"], [4, "Paese extra UE"], [5, "Miscela di oli UE"], [6, "Combinazione Stati/regioni UE"], [7, "Miscela di oli non UE"], [8, "Combinazione Stati/regioni non UE"], [9, "Miscela di oli UE e non UE"], [10, "Combinazione Stati/regioni UE ed extra UE"], [11, "Olio ottenuto in UE da olive UE/paese terzo"], [12, "DOP/IGP (Italia)"], [13, "Atto a divenire DOP/IGP (Italia)"], [14, "DOP/IGP (estero)"]], "spec": [[1, "Italia"], [2, "Spagna"], [3, "Grecia"], [4, "Portogallo"], [5, "Francia"], [6, "Malta"], [7, "Cipro"], [8, "Penisola Iberica"], [9, "Tunisia"], [10, "Marocco"], [11, "Turchia"], [12, "Egitto"], [13, "Siria"], [14, "Libia"], [15, "Libano"], [16, "Giordania"], [17, "Algeria"], [18, "Palestina"], [19, "Israele"], [20, "Cile"], [21, "Argentina"], [22, "Australia"], [23, "Altro"], [24, "Alto Crotonese"], [25, "Aprutino Pescarese"], [26, "Brisighella"], [28, "Bruzio - Fascia Prepollinica"], [29, "Bruzio - Valle Crati"], [30, "Bruzio - Colline Joniche Presilane"], [31, "Bruzio - Sibaritide"], [32, "Canino"], [33, "Cartoceto"], [34, "Chianti Classico"], [35, "Cilento"], [36, "Collina Di Brindisi"], [37, "Irpinia - Colline Dell'Ufita"], [38, "Colline Di Romagna"], [39, "Colline Pontine"], [40, "Colline Salernitane"], [41, "Colline Teatine"], [42, "Colline Teatine - Frentano"], [43, "Colline Teatine - Vastese"], [45, "Dauno - Alto Tavoliere"], [46, "Dauno - Basso Tavoliere"], [47, "Dauno - Gargano"], [48, "Dauno - Subappennino"], [49, "Garda"], [50, "Garda - Bresciano"], [51, "Garda - Orientale"], [52, "Garda - Trentino"], [53, "Sicilia"], [54, "Laghi Lombardi"], [55, "Laghi Lombardi - Sebino"], [56, "Laghi Lombardi - Lario"], [57, "Lametia"], [58, "Lucca"], [59, "Molise"], [60, "Monte Etna"], [119, "Monti Iblei"], [62, "Monti Iblei - Monte Lauro"], [63, "Monti Iblei - Val D'Anapo"], [64, "Monti Iblei - Val Tellaro"], [65, "Monti Iblei - Frigintini"], [66, "Monti Iblei - Gulfi"], [67, "Monti Iblei - Valle Dell'Irminio"], [68, "Monti Iblei - Calatino"], [69, "Monti Iblei - Trigona-Pancali"], [70, "Olio Di Calabria"], [71, "Penisola Sorrentina"], [72, "Pretuziano Delle Colline Teramane"], [74, "Riviera Ligure - Riviera Dei Fiori"], [75, "Riviera Ligure - Riviera Del Ponente Savonese"], [77, "Riviera Ligure - Riviera Di Levante"], [78, "Sabina"], [79, "Sardegna"], [80, "Seggiano"], [81, "Tergeste"], [82, "Terre Aurunche"], [83, "Terre Di Bari"], [84, "Terre Di Bari - Castel Del Monte"], [85, "Terre Di Bari - Bitonto"], [86, "Terre Di Bari - Murgia Dei Trulli E Delle Grotte"], [87, "Terre D'Otranto"], [88, "Terre Siena"], [89, "Terre Tarentine"], [90, "Toscano"], [91, "Toscano - Seggiano"], [92, "Toscano - Colline Lucchesi"], [93, "Toscano - Colline Della Lunigiana"], [94, "Toscano - Colline Di Arezzo"], [95, "Toscano - Colline Senesi"], [96, "Toscano - Colline Di Firenze"], [97, "Toscano - Montalbano"], [98, "Toscano - Monti Pisani"], [99, "Tuscia"], [101, "Umbria - Colli Assisi-Spoleto"], [102, "Umbria - Colli Martani"], [103, "Umbria - Colli Amerini"], [104, "Umbria - Colli Del Trasimeno"], [105, "Umbria - Colli Orvietani"], [106, "Val Di Mazara"], [107, "Valdemone"], [108, "Valle Del Belice"], [109, "Valli Trapanesi"], [111, "Vulture"], [112, "Veneto - Euganei E Berici"], [113, "Veneto - Veneto Del Grappa"], [114, "Veneto - Valpolicella"], [115, "Igp Marche"], [116, "Igp Olio Di Puglia"], [117, "Igp Olio Lucano"], [118, "Igp Olio Di Roma"]], "specObbl": [2, 4, 6, 8, 10, 11, 12, 13, 14], "specVietata": [1, 3, 5, 7, 9], "recipienti": [[1, "Acciaio inox/inerte sotto azoto o argon, 15-18 °C"], [2, "Vasca interrata porcellanata o cemento vetrificato, 15-18 °C"], [3, "Vasca in acciaio interrata isolata in cemento, 15-18 °C"], [4, "Inox/inerte con coperchio a tenuta e galleggiante pneumatico, \u003c18 °C"], [5, "Inox/inerte con coperchio a tenuta, pieno, per imbottigliamento immediato, \u003c18 °C"], [6, "Altra tipologia (verificare sul portale)"]]};</script>
+<script>
+/* ---- core: tracciato OPERREGI, normalizzazione, validazione ---- */
+const D = window.__DATA__;
+const FL = D.fields, FBY = {}; FL.forEach(f => FBY[f.n] = f);
+const OPS = {}; D.ops.forEach(o => OPS[o.c] = o);
+const CAT = new Map(D.cat), MAC = new Map(D.macro), SPEC = new Map(D.spec);
+const CORE = new Set(D.core);
+const pad2 = n => String(n).padStart(2, '0');
+
+function parseNum(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return isFinite(v) ? v : NaN;
+  let s = String(v).trim().replace(/\s/g, '').replace(/(kg|lt|l)$/i, '');
+  if (s === '') return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s); return isFinite(n) ? n : NaN;
+}
+function serialToParts(n) {
+  const ms = Math.round((n - 25569) * 86400000); const d = new Date(ms);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), H: d.getUTCHours(), M: d.getUTCMinutes() };
+}
+/* restituisce {y,m,d,H,M} o null / NaN se non valido */
+function parseDate(v) {
+  if (v === null || v === undefined || v === '') return null;
+  let p;
+  if (typeof v === 'number') p = serialToParts(v);
+  else if (v instanceof Date) p = { y: v.getFullYear(), m: v.getMonth() + 1, d: v.getDate(), H: v.getHours(), M: v.getMinutes() };
+  else {
+    const s = String(v).trim(); let m;
+    if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(?:[ T\-]+(\d{1,2})[:.](\d{2})(?::\d{2})?)?$/)))
+      p = { d: +m[1], m: +m[2], y: +(m[3].length === 2 ? '20' + m[3] : m[3]), H: +(m[4] || 0), M: +(m[5] || 0) };
+    else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/)))
+      p = { y: +m[1], m: +m[2], d: +m[3], H: +(m[4] || 0), M: +(m[5] || 0) };
+    else if ((m = s.match(/^(\d{2})(\d{2})(\d{4})(?:-?(\d{2}):(\d{2}))?/)))
+      p = { d: +m[1], m: +m[2], y: +m[3], H: +(m[4] || 0), M: +(m[5] || 0) };
+    else return NaN;
+  }
+  const t = new Date(Date.UTC(p.y, p.m - 1, p.d));
+  if (t.getUTCMonth() !== p.m - 1 || t.getUTCDate() !== p.d || p.y < 1990 || p.y > 2100 || p.H > 23 || p.M > 59) return NaN;
+  return p;
+}
+const dateStr = p => `${pad2(p.d)}/${pad2(p.m)}/${p.y}`;
+const dtStr = p => `${dateStr(p)} ${pad2(p.H)}:${pad2(p.M)}`;
+
+/* normalizza un valore grezzo (da Excel, modulo o Claude) nella forma interna */
+function normField(n, v) {
+  const f = FBY[n]; if (!f) return '';
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'string') v = v.trim();
+  if (v === '') return '';
+  switch (f.t) {
+    case 'Q': { const x = parseNum(v); return x === null ? '' : (isNaN(x) ? String(v) : x); }
+    case 'D': { const p = parseDate(v); return p === null ? '' : (Number.isNaN(p) ? String(v) : dateStr(p)); }
+    case 'DT': { const p = parseDate(v); return p === null ? '' : (Number.isNaN(p) ? String(v) : dtStr(p)); }
+    case 'F': return /^(x|si|sì|true|1|s)$/i.test(String(v)) ? 'X' : '';
+    case 'N': { const x = parseNum(v); return x === null ? '' : (Number.isInteger(x) ? String(x) : String(v)); }
+    default:
+      if (n === 7 || n === 49) return String(v).toUpperCase();
+      if (n === 18 || n === 20) return String(v).replace(/[,;]+/g, ' ').replace(/\s+/g, ' ');
+      return String(v);
+  }
+}
+function cleanAN(s) {
+  return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"')
+    .replace(/[;\r\n\t]/g, ' ').replace(/[^\x20-\x7E]/g, '');
+}
+function fmtField(f, v) {
+  const L = f.len;
+  if (v === '' || v === null || v === undefined) return f.t === 'AN' || f.t === 'F' ? ' '.repeat(L) : '0'.repeat(L);
+  switch (f.t) {
+    case 'AN': return cleanAN(v).slice(0, L).padEnd(L, ' ');
+    case 'F': return v === 'X' ? 'X' : ' ';
+    case 'N': return String(parseInt(v, 10)).padStart(L, '0').slice(-L);
+    case 'Q': return String(Math.round(parseNum(v) * 1000)).padStart(L, '0');
+    case 'D': { const p = parseDate(v); return `${pad2(p.d)}${pad2(p.m)}${p.y}`; }
+    case 'DT': { const p = parseDate(v); return `${pad2(p.d)}${pad2(p.m)}${p.y}-${pad2(p.H)}:${pad2(p.M)}:00`; }
+  }
+}
+function withDefaults(op, cfg) {
+  const r = { ...op.f };
+  if (!r[1]) r[1] = cfg.cuaa || ''; if (!r[2]) r[2] = cfg.stab || ''; if (!r[49]) r[49] = 'I';
+  return r;
+}
+function recordLine(op, cfg) {
+  const r = withDefaults(op, cfg);
+  return FL.map(f => fmtField(f, r[f.n])).join(';') + ';';
+}
+function fileName(cfg, date = new Date()) {
+  const ymd = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`;
+  return `${(cfg.cuaa || 'CUAA').toUpperCase()}_${ymd}_${String(cfg.prog || 1).padStart(5, '0')}_OPERREGI.TXT`;
+}
+const has = (r, n) => r[n] !== '' && r[n] !== undefined && r[n] !== null;
+
+/* validazione: ritorna [{lv:'err'|'warn', n, msg}] */
+function validate(op, cfg, all) {
+  const r = withDefaults(op, cfg), out = [];
+  const E = (n, msg) => out.push({ lv: 'err', n, msg }), W = (n, msg) => out.push({ lv: 'warn', n, msg });
+  if (!/^(\d{11}|[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z0-9]{5})$/i.test(String(r[1]))) E(1, 'CUAA mancante o non valido (11 cifre o 16 caratteri)');
+  if (!/^\d{1,10}$/.test(String(r[2]))) E(2, 'Id stabilimento mancante o non numerico');
+  if (!/^\d{1,10}$/.test(String(r[3])) || +r[3] <= 0) E(3, 'Numero operazione mancante (intero > 0)');
+  if (!has(r, 4)) E(4, 'Data operazione mancante');
+  if (!has(r, 7)) E(7, 'Codice operazione mancante');
+  if (!/^[IC]$/.test(r[49])) E(49, 'Tipo record deve essere I o C');
+  for (const f of FL) {
+    const v = r[f.n]; if (!has(r, f.n)) continue;
+    if (f.t === 'Q') { const x = parseNum(v); if (isNaN(x) || x < 0) E(f.n, `${f.l}: quantità non valida`); else if (Math.round(x * 1000) >= 1e13) E(f.n, `${f.l}: troppe cifre`); }
+    if ((f.t === 'D' || f.t === 'DT') && Number.isNaN(parseDate(v))) E(f.n, `${f.l}: data non valida (${v})`);
+    if (f.t === 'N' && !/^\d+$/.test(String(v))) E(f.n, `${f.l}: deve essere un intero`);
+    else if (f.t === 'N' && String(+v).length > f.len) E(f.n, `${f.l}: massimo ${f.len} cifre`);
+    if (f.t === 'AN' && cleanAN(v).length > f.len) W(f.n, `${f.l}: oltre ${f.len} caratteri, verrà troncato`);
+  }
+  for (const n of [15, 16]) if (has(r, n) && !CAT.has(+r[n])) E(n, `Categoria ${r[n]} non in tabella`);
+  for (const n of [17, 19]) if (has(r, n) && !MAC.has(+r[n])) E(n, `Macroarea ${r[n]} non in tabella`);
+  for (const n of [18, 20]) if (has(r, n)) String(r[n]).split(' ').forEach(c => { if (!/^\d+$/.test(c) || !SPEC.has(+c)) W(n, `Origine specifica "${c}" non riconosciuta`); });
+  for (const [m, s] of [[17, 18], [19, 20]]) if (has(r, m)) {
+    if (D.specObbl.includes(+r[m]) && !has(r, s)) W(s, `Con macroarea ${r[m]} l'origine specifica è obbligatoria`);
+    if (D.specVietata.includes(+r[m]) && has(r, s)) W(s, `Con macroarea ${r[m]} l'origine specifica va lasciata vuota`);
+  }
+  if (all) {
+    const key = k => [k[1], k[2], k[3], k[4], k[49]].join('|'), me = key(r);
+    if (all.filter(o => key(withDefaults(o, cfg)) === me).length > 1) E(3, 'Numero operazione duplicato per la stessa data');
+  }
+  if (r[49] === 'C') return out;
+  const o = OPS[r[7]];
+  if (has(r, 7) && !o) { W(7, `Codice ${r[7]} non presente nella tabella dell'app: verifica sul portale`); return out; }
+  if (!o) return out;
+  const altF = new Set(), groups = o.alt ? o.alt.split('|').map(g => g.split('/').map(Number)) : [];
+  groups.flat().forEach(n => altF.add(n));
+  for (const n of o.f) if (CORE.has(n) && !altF.has(n) && !has(r, n)) W(n, `${FBY[n].l}: previsto per ${o.c}`);
+  if (groups.length && !groups.some(g => g.every(n => has(r, n))))
+    W(groups[0][0], `Indica ${groups.map(g => g.map(n => FBY[n].l).join(' + ')).join(' oppure ')}`);
+  if (o.c === 'Z') {
+    if (!has(r, 29)) W(29, 'Per il codice Z le note sono obbligatorie');
+    if (![10, 11, 21, 22, 23, 24, 25, 26].some(n => has(r, n))) W(10, 'Indica almeno una quantità');
+    if (r[30] === 'X' && !has(r, 8)) W(8, 'Conto terzi: indica il soggetto');
+  }
+  const allowed = new Set([1, 2, 3, 4, 7, 29, 49, ...o.f, ...altF]);
+  for (const f of FL) if (has(r, f.n) && !allowed.has(f.n) && f.t !== 'F') W(f.n, `${f.l}: campo non previsto per ${o.c}`);
+  return out;
+}
+
+/* legge un array-di-righe del foglio Operazioni (header "n · etichetta") */
+function rowsToOps(rows) {
+  let hi = -1, map = {};
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const m = {}; (rows[i] || []).forEach((c, j) => { const x = String(c ?? '').match(/^\s*(\d{1,2})\s*[·.\-)]/); if (x && FBY[+x[1]]) m[j] = +x[1]; });
+    if (Object.keys(m).length >= 10) { hi = i; map = m; break; }
+  }
+  if (hi < 0) throw new Error('Intestazioni "n · campo" non trovate nel foglio Operazioni');
+  const ops = [];
+  for (const row of rows.slice(hi + 1)) {
+    if (!row || row.every(c => c === null || c === undefined || String(c).trim() === '')) continue;
+    if (row.some(c => typeof c === 'string' && c.trim().startsWith('↳'))) continue;
+    const f = {}; for (const [j, n] of Object.entries(map)) f[n] = normField(n, row[j]);
+    if (/riga di esempio/i.test(f[29] || '')) continue;
+    ops.push({ f, src: 'excel' });
+  }
+  return ops;
+}
+if (typeof module !== 'undefined') module.exports = { parseNum, parseDate, normField, fmtField, recordLine, fileName, validate, rowsToOps, FL };
+
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEY = 'registro-olio-mobile.v1';
+const p2 = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`; };
+const nowDT = () => { const d = new Date(); return `${today()} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const annata = () => { const d = new Date(); return String(d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1); };
+const fmt = x => (+x).toLocaleString('it-IT', { maximumFractionDigits: 3 });
+const isApp = !!window.AndroidBridge;
+
+let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+S = S || { cfg: { cuaa: '', stab: '', deno: '', next: 1, macro: '1', bio: false, freddo: true }, sogg: [], silos: [], ops: [] };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const nextNum = () => Math.max(+S.cfg.next || 1, ...S.ops.map(o => (+o.f[3] || 0) + 1));
+
+/* ---------- icone ---------- */
+const I = {
+  olive: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><ellipse cx="26" cy="38" rx="13" ry="17" transform="rotate(-25 26 38)" fill="rgba(255,255,255,.25)"/><path d="M34 22c6-10 16-12 24-10-4 8-12 13-24 10z" fill="rgba(255,255,255,.35)"/><path d="M33 23l-4 4"/></svg>',
+  mill: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><circle cx="32" cy="32" r="20" fill="rgba(255,255,255,.2)"/><circle cx="32" cy="32" r="6"/><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13 13l6 6M45 45l6 6M13 51l6-6M45 19l6-6"/></svg>',
+  truck: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"><rect x="4" y="18" width="34" height="24" rx="3" fill="rgba(255,255,255,.2)"/><path d="M38 26h12l8 9v7H38z"/><circle cx="16" cy="46" r="6" fill="#fff"/><circle cx="48" cy="46" r="6" fill="#fff"/></svg>',
+  bottle: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"><path d="M27 4h10v12l6 8v34a2 2 0 0 1-2 2H23a2 2 0 0 1-2-2V24l6-8z" fill="rgba(255,255,255,.2)"/><path d="M21 34h22v14H21z" fill="rgba(255,255,255,.45)"/></svg>',
+  plus: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><circle cx="32" cy="32" r="26" fill="rgba(255,255,255,.15)" stroke-width="4"/><path d="M32 20v24M20 32h24"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
+};
+
+/* ---------- navigazione ---------- */
+let V = { view: 'home' };
+const hist = [];
+function go(v) { hist.push(V); V = v; render(); window.scrollTo(0, 0); }
+function home() { hist.length = 0; V = { view: 'home' }; render(); window.scrollTo(0, 0); }
+function back() { if (hist.length) { V = hist.pop(); render(); return true; } return false; }
+window.androidBack = () => { if (!back() && window.AndroidBridge) AndroidBridge.exitApp(); };
+let msgT;
+function msg(t, kind = '') {
+  document.querySelectorAll('.msg').forEach(m => m.remove());
+  const m = document.createElement('div'); m.className = 'msg ' + kind; m.textContent = t; document.body.append(m);
+  clearTimeout(msgT); msgT = setTimeout(() => m.remove(), 2800);
+}
+
+/* ---------- soggetti ---------- */
+const soggName = c => (S.sogg.find(s => String(s.cod) === String(c)) || {}).deno || (c ? 'soggetto ' + c : '');
+const byStato = (c, it, ce, ne) => { const s = S.sogg.find(x => String(x.cod) === String(c)); return !s || !s.stato || s.stato === 'IT' ? it : s.stato === 'CE' ? ce : ne; };
+const catName = c => (D.cat.find(x => String(x[0]) === String(c)) || [, ''])[1];
+
+/* ---------- procedure guidate ---------- */
+const CATS = [{ v: '2', l: 'Extra vergine' }, { v: '1', l: 'Vergine' }, { v: '3', l: 'In attesa di analisi' }, { v: '4', l: 'Lampante' }];
+const base = () => ({ 17: S.cfg.macro || '1', 35: S.cfg.bio ? 'X' : '', 43: annata() });
+const FLOWS = {
+  arrivo: {
+    title: 'Arrivo olive', cls: 't1', icon: I.olive,
+    steps: [
+      { type: 'sogg', key: 'sogg', q: 'Chi porta le olive?', own: true },
+      { type: 'num', key: 'kg', q: 'Quanti kg di olive?', unit: 'kg' },
+      { type: 'text', key: 'doc', q: 'Numero del documento', hint: 'DDT o bolla di conferimento. Se non c\'è, tocca Salta.', optional: true, max: 10 },
+      { type: 'confirm' }],
+    build: d => [{ ...base(), 7: d.sogg === 'PROPRIE' ? 'AP' : byStato(d.sogg, 'A1', 'A2', 'A3'), 8: d.sogg === 'PROPRIE' ? '' : d.sogg, 10: d.kg, 5: d.doc || '', 6: d.doc ? today() : '' }],
+    sum: d => [['Da', d.sogg === 'PROPRIE' ? 'Olive proprie' : soggName(d.sogg)], ['Olive', fmt(d.kg) + ' kg'], ['Documento', d.doc || '—']],
+  },
+  molitura: {
+    title: 'Molitura', cls: 't2', icon: I.mill,
+    steps: [
+      { type: 'num', key: 'olive', q: 'Quanti kg di olive hai molito?', unit: 'kg' },
+      { type: 'num', key: 'olio', q: 'Quanti kg di olio sono usciti?', unit: 'kg' },
+      { type: 'silos', key: 'silos', q: 'In quale silos va l\'olio?' },
+      { type: 'choice', key: 'cat', q: 'Che olio è?', options: [{ v: '3', l: 'In attesa di analisi', s: 'non ancora classificato' }, { v: '2', l: 'Extra vergine', s: 'già classificato' }, { v: '1', l: 'Vergine', s: 'già classificato' }] },
+      { type: 'confirm', toggles: [['freddo', 'Estratto a freddo'], ['bio', 'Biologico']] }],
+    init: () => ({ freddo: !!S.cfg.freddo, bio: !!S.cfg.bio }),
+    build: d => {
+      const b = { ...base(), 35: d.bio ? 'X' : '' };
+      return [{ ...b, 7: 'B0', 11: d.olive }, { ...b, 7: d.cat === '3' ? 'B2' : 'B1', 12: d.silos, 15: d.cat, 23: d.olio, 33: d.freddo ? 'X' : '', 42: nowDT() }];
+    },
+    sum: d => [['Olive molite', fmt(d.olive) + ' kg'], ['Olio ottenuto', fmt(d.olio) + ' kg'], ['Resa', d.olive ? fmt(Math.round(d.olio / d.olive * 1000) / 10) + ' %' : '—'], ['Silos', d.silos], ['Olio', catName(d.cat)]],
+  },
+  uscita: {
+    title: 'Uscita olio', cls: 't3', icon: I.truck,
+    steps: [
+      { type: 'sogg', key: 'sogg', q: 'A chi va l\'olio?' },
+      { type: 'num', key: 'kg', q: 'Quanti kg di olio?', unit: 'kg' },
+      { type: 'silos', key: 'silos', q: 'Da quale silos esce?' },
+      { type: 'choice', key: 'cat', q: 'Che olio è?', options: CATS },
+      { type: 'text', key: 'doc', q: 'Numero del documento', hint: 'DDT o fattura. Se non c\'è, tocca Salta.', optional: true, max: 10 },
+      { type: 'confirm' }],
+    build: d => [{ ...base(), 7: byStato(d.sogg, 'S1', 'S2', 'S3'), 8: d.sogg, 12: d.silos, 15: d.cat, 24: d.kg, 5: d.doc || '', 6: d.doc ? today() : '' }],
+    sum: d => [['A', soggName(d.sogg)], ['Olio', fmt(d.kg) + ' kg'], ['Dal silos', d.silos], ['Tipo', catName(d.cat)], ['Documento', d.doc || '—']],
+  },
+  imbott: {
+    title: 'Imbottigliamento', cls: 't4', icon: I.bottle,
+    steps: [
+      { type: 'silos', key: 'silos', q: 'Da quale silos prendi l\'olio?' },
+      { type: 'choice', key: 'fmt', q: 'Che bottiglia?', options: [['0.25', '0,25 litri'], ['0.5', '0,50 litri'], ['0.75', '0,75 litri'], ['1', '1 litro'], ['3', 'Lattina 3 litri'], ['5', 'Lattina 5 litri']].map(([v, l]) => ({ v, l })) },
+      { type: 'num', key: 'n', q: 'Quante bottiglie?', unit: 'pezzi', int: true },
+      { type: 'text', key: 'lotto', q: 'Codice del lotto', hint: 'È scritto sull\'etichetta. Puoi lasciare quello proposto.', max: 20, def: () => { const d = new Date(); return 'L' + String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()); } },
+      { type: 'choice', key: 'cat', q: 'Che olio è?', options: CATS.filter(c => c.v !== '3' && c.v !== '4') },
+      { type: 'confirm' }],
+    build: d => {
+      const l = Math.round(d.n * +d.fmt * 1000) / 1000, kg = Math.round(l * 916) / 1000;
+      return [{ ...base(), 7: 'L', 12: d.silos, 15: d.cat, 16: d.cat, 19: S.cfg.macro || '1', 24: kg, 25: l, 28: d.lotto, 46: d.fmt }];
+    },
+    sum: d => { const l = d.n * +d.fmt; return [['Dal silos', d.silos], ['Bottiglie', `${d.n} da ${fmt(d.fmt)} l`], ['Totale', fmt(l) + ' litri'], ['Olio sfuso usato', fmt(Math.round(l * 916) / 1000) + ' kg'], ['Lotto', d.lotto], ['Tipo', catName(d.cat)]]; },
+  },
+};
+
+/* ---------- render ---------- */
+function header() {
+  const h = $('#hd');
+  if (V.view === 'home') {
+    h.innerHTML = `<h1>Registro Olio<small>${esc(S.cfg.deno || 'Frantoio da impostare')}</small></h1><button class="hbtn" id="hSet" aria-label="Impostazioni">${I.gear}</button>`;
+    $('#hSet').onclick = () => go({ view: 'settings' });
+  } else {
+    const t = V.view === 'flow' ? FLOWS[V.flow].title : V.view === 'altro' || V.view === 'form' ? 'Altra operazione' : { list: 'Registrazioni', send: 'Invia', settings: 'Impostazioni', detail: 'Registrazione' }[V.view] || '';
+    h.innerHTML = `<button class="hbtn" id="hBack" aria-label="Indietro">‹</button><h1>${esc(t)}</h1><button class="hbtn" id="hHome" aria-label="Home" style="font-size:20px">⌂</button>`;
+    $('#hBack').onclick = () => { if (!back()) home(); };
+    $('#hHome').onclick = home;
+  }
+}
+function bar(btns) {
+  const b = $('#bar');
+  if (!btns) { b.hidden = true; b.innerHTML = ''; return; }
+  b.hidden = false;
+  b.innerHTML = btns.map((x, i) => `<button class="big ${x.cls || ''}" data-i="${i}" ${x.dis ? 'disabled' : ''}>${esc(x.t)}</button>`).join('');
+  b.querySelectorAll('button').forEach(el => el.onclick = () => btns[+el.dataset.i].fn());
+}
+function render() {
+  header();
+  const m = $('#mn');
+  const views = { home: vHome, flow: vFlow, list: vList, detail: vDetail, send: vSend, settings: vSettings, altro: vAltro, form: vForm };
+  (views[V.view] || vHome)(m);
+}
+
+function vHome(m) {
+  const pend = S.ops.filter(o => !o.sent).length;
+  const setup = !S.cfg.cuaa || !S.cfg.stab;
+  m.innerHTML = (setup ? `<div class="warn">Prima di iniziare inserisci CUAA e stabilimento del frantoio. <button class="big gold" id="goSet" style="width:100%;margin-top:10px;min-height:64px">Apri impostazioni</button></div>` : '') +
+    `<div class="tiles">` + Object.entries(FLOWS).map(([k, f]) => `<button class="tile ${f.cls}" data-f="${k}">${f.icon}<span>${f.title}<small>${{ arrivo: 'olive conferite o acquistate', molitura: 'olive molite e olio prodotto', uscita: 'vendita di olio sfuso', imbott: 'confezionamento in bottiglie' }[k]}</small></span></button>`).join('') +
+    `<button class="tile t5" id="other">${I.plus}<span>Altra operazione<small>tutti i codici SIAN</small></span></button></div>
+    <div class="row2"><button class="sq" id="goList"><b>${S.ops.length}</b>Registrazioni</button><button class="sq" id="goSend"><b>${pend}</b>Da inviare</button></div>`;
+  m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => startFlow(b.dataset.f));
+  $('#other').onclick = () => go({ view: 'altro' });
+  $('#goList').onclick = () => go({ view: 'list' });
+  $('#goSend').onclick = () => go({ view: 'send' });
+  if ($('#goSet')) $('#goSet').onclick = () => go({ view: 'settings' });
+  bar(null);
+}
+
+function startFlow(k) { const f = FLOWS[k]; go({ view: 'flow', flow: k, step: 0, d: f.init ? f.init() : {}, buf: '' }); }
+function vFlow(m) {
+  const f = FLOWS[V.flow], st = f.steps[V.step], d = V.d;
+  const dots = `<div class="steps">${f.steps.map((_, i) => `<i class="${i <= V.step ? 'on' : ''}"></i>`).join('')}</div>`;
+  const next = () => { if (V.step < f.steps.length - 1) { hist.push({ ...V, d: { ...d } }); V = { ...V, step: V.step + 1, buf: '' }; render(); window.scrollTo(0, 0); } };
+  const prev = () => { if (!back()) home(); };
+  if (st.type === 'num') {
+    if (V.buf === '' && d[st.key] != null) V.buf = String(d[st.key]).replace('.', ',');
+    m.innerHTML = dots + `<p class="q">${esc(st.q)}</p><div class="display" id="disp"></div><div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', st.int ? '' : ',', '0', '⌫'].map(k => k ? `<button class="${k === '⌫' || k === ',' ? 'fn' : ''}" data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>`;
+    const show = () => { $('#disp').innerHTML = `${esc(V.buf || '0')}<small>${esc(st.unit)}</small>`; };
+    show();
+    m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === '⌫') V.buf = V.buf.slice(0, -1);
+      else if (k === ',') { if (!V.buf.includes(',')) V.buf = (V.buf || '0') + ','; }
+      else if (V.buf.replace(/\D/g, '').length < 9 && !(V.buf.includes(',') && V.buf.split(',')[1].length >= 3)) V.buf = (V.buf === '0' ? '' : V.buf) + k;
+      show();
+    });
+    bar([{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Avanti', fn: () => { const x = parseNum(V.buf); if (!(x > 0)) return msg('Scrivi un numero maggiore di zero', 'err'); d[st.key] = st.int ? Math.round(x) : x; next(); } }]);
+  } else if (st.type === 'sogg') {
+    const q = (V.search || '').toLowerCase();
+    const list = S.sogg.filter(s => !q || (s.deno + ' ' + s.cod).toLowerCase().includes(q)).sort((a, b) => String(a.deno).localeCompare(b.deno));
+    m.innerHTML = dots + `<p class="q">${esc(st.q)}</p>` + (S.sogg.length > 6 ? `<input class="inp" id="srch" placeholder="Cerca per nome" value="${esc(V.search || '')}" style="margin-bottom:12px">` : '') +
+      `<div class="list">` + (st.own ? `<button class="pick ${d[st.key] === 'PROPRIE' ? 'sel' : ''}" data-v="PROPRIE">Olive mie (proprie)<span class="ck">${d[st.key] === 'PROPRIE' ? '✓' : ''}</span></button>` : '') +
+      list.map(s => `<button class="pick ${String(d[st.key]) === String(s.cod) ? 'sel' : ''}" data-v="${esc(s.cod)}"><span>${esc(s.deno)}<small>codice ${esc(s.cod)}${s.stato && s.stato !== 'IT' ? ' · ' + esc(s.stato) : ''}</small></span><span class="ck">${String(d[st.key]) === String(s.cod) ? '✓' : ''}</span></button>`).join('') + `</div>` +
+      (!S.sogg.length ? `<div class="warn">Nessun fornitore o cliente in elenco. Aggiungili in Impostazioni o importa l'elenco dal PC.</div><button class="big gold" id="toSet" style="width:100%">Vai a Impostazioni</button>` : '');
+    if ($('#srch')) $('#srch').oninput = e => { V.search = e.target.value; const pos = e.target.selectionStart; render(); const s = $('#srch'); s.focus(); s.setSelectionRange(pos, pos); };
+    if ($('#toSet')) $('#toSet').onclick = () => go({ view: 'settings' });
+    m.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { d[st.key] = b.dataset.v; V.search = ''; next(); });
+    bar([{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Avanti', dis: !d[st.key], fn: next }]);
+  } else if (st.type === 'silos') {
+    m.innerHTML = dots + `<p class="q">${esc(st.q)}</p><div class="list">` + S.silos.map(s => `<button class="pick ${d[st.key] === s.cod ? 'sel' : ''}" data-v="${esc(s.cod)}"><span>${esc(s.cod)}<small>${esc(s.desc || '')}</small></span><span class="ck">${d[st.key] === s.cod ? '✓' : ''}</span></button>`).join('') + `</div>` +
+      (!S.silos.length ? `<p class="hint">Nessun silos in elenco: scrivi il codice.</p><input class="inp" id="sil" value="${esc(d[st.key] || '')}" maxlength="10" autocapitalize="characters">` : '');
+    m.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { d[st.key] = b.dataset.v; next(); });
+    bar([{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Avanti', fn: () => { if ($('#sil')) d[st.key] = $('#sil').value.trim().toUpperCase(); if (!d[st.key]) return msg('Scegli il silos', 'err'); next(); } }]);
+  } else if (st.type === 'choice') {
+    m.innerHTML = dots + `<p class="q">${esc(st.q)}</p><div class="list">` + st.options.map(o => `<button class="pick ${d[st.key] === o.v ? 'sel' : ''}" data-v="${esc(o.v)}"><span>${esc(o.l)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</span><span class="ck">${d[st.key] === o.v ? '✓' : ''}</span></button>`).join('') + `</div>`;
+    m.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { d[st.key] = b.dataset.v; next(); });
+    bar([{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Avanti', dis: !d[st.key], fn: next }]);
+  } else if (st.type === 'text') {
+    if (d[st.key] == null && st.def) d[st.key] = st.def();
+    m.innerHTML = dots + `<p class="q">${esc(st.q)}</p>${st.hint ? `<p class="hint">${esc(st.hint)}</p>` : ''}<input class="inp" id="tx" maxlength="${st.max || 30}" value="${esc(d[st.key] || '')}" autocapitalize="characters" autocomplete="off">`;
+    const tx = $('#tx'); setTimeout(() => tx.focus(), 50);
+    const ok = () => { d[st.key] = tx.value.trim(); if (!st.optional && !d[st.key]) return msg('Campo obbligatorio', 'err'); next(); };
+    tx.onkeydown = e => { if (e.key === 'Enter') ok(); };
+    bar(st.optional ? [{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Salta', cls: 'sec', fn: () => { d[st.key] = ''; next(); } }, { t: 'Avanti', fn: ok }] : [{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Avanti', fn: ok }]);
+  } else if (st.type === 'confirm') {
+    m.innerHTML = dots + `<p class="q">Controlla e salva</p><div class="sum">${f.sum(d).map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}<div><span>Data</span><b>${today()}</b></div></div>` +
+      (st.toggles || []).map(([k, l]) => `<label class="tog"><input type="checkbox" data-t="${k}" ${d[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('');
+    m.querySelectorAll('[data-t]').forEach(c => c.onchange = () => { d[c.dataset.t] = c.checked; });
+    bar([{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'SALVA', fn: () => saveOps(f.build(d)) }]);
+  }
+}
+function saveOps(list) {
+  const nums = [];
+  for (const raw of list) {
+    const f = {};
+    for (const [k, v] of Object.entries(raw)) f[k] = normField(+k, v);
+    f[3] = String(nextNum()); f[4] = f[4] || today(); f[49] = 'I';
+    S.ops.push({ uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), f, created: new Date().toISOString(), sent: false });
+    nums.push(f[3]);
+  }
+  save(); home();
+  msg(`Salvato ✓  (n. ${nums.join(', ')})`, 'ok');
+}
+
+/* ---------- altra operazione ---------- */
+function vAltro(m) {
+  const q = (V.search || '').toLowerCase();
+  m.innerHTML = `<p class="q">Che operazione?</p><input class="inp" id="srch" placeholder="Cerca (es. vendita, sansa, S1)" value="${esc(V.search || '')}" style="margin-bottom:12px"><div class="list">` +
+    D.ops.filter(o => !q || (o.c + ' ' + o.d).toLowerCase().includes(q)).map(o => `<button class="pick" data-c="${o.c}"><span>${esc(o.d)}<small>codice ${o.c}</small></span></button>`).join('') + `</div>`;
+  $('#srch').oninput = e => { V.search = e.target.value; const p = e.target.selectionStart; render(); const s = $('#srch'); s.focus(); s.setSelectionRange(p, p); };
+  m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => go({ view: 'form', code: b.dataset.c, d: { ...base(), 7: b.dataset.c, 4: today() } }));
+  bar(null);
+}
+function vForm(m) {
+  const o = OPS[V.code], d = V.d;
+  const alt = o.alt ? o.alt.split(/[|\/]/).map(Number) : [];
+  const fields = [4, ...new Set([...o.f, ...alt])].filter(n => CORE.has(n) || [4, 29, 28, 43].includes(n) || n === 18).sort((a, b) => a - b);
+  const inp = n => {
+    const fl = FBY[n], v = d[n] ?? '';
+    if (n === 8 || n === 9) return `<select class="inp" data-n="${n}"><option value="">—</option>${S.sogg.map(s => `<option value="${esc(s.cod)}" ${String(v) === String(s.cod) ? 'selected' : ''}>${esc(s.deno)}</option>`).join('')}</select>`;
+    if ((n === 12 || n === 13) && S.silos.length) return `<select class="inp" data-n="${n}"><option value="">—</option>${S.silos.map(s => `<option ${v === s.cod ? 'selected' : ''}>${esc(s.cod)}</option>`).join('')}</select>`;
+    if (n === 15 || n === 16) return `<select class="inp" data-n="${n}"><option value="">—</option>${D.cat.map(([c, t]) => `<option value="${c}" ${String(v) === String(c) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    if (n === 17 || n === 19) return `<select class="inp" data-n="${n}">${D.macro.map(([c, t]) => `<option value="${c}" ${String(v) === String(c) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    if (fl.t === 'D') { const p = parseDate(v); return `<input class="inp" type="date" data-n="${n}" value="${p && p.y ? `${p.y}-${p2(p.m)}-${p2(p.d)}` : ''}">`; }
+    if (fl.t === 'Q') return `<input class="inp" inputmode="decimal" data-n="${n}" value="${esc(String(v).replace('.', ','))}">`;
+    return `<input class="inp" data-n="${n}" maxlength="${fl.len}" value="${esc(v)}" ${fl.t === 'N' ? 'inputmode="numeric"' : ''}>`;
+  };
+  m.innerHTML = `<p class="q">${esc(o.d)}</p><p class="hint">Codice ${o.c}. Compila i campi che servono.</p>` + fields.map(n => `<label class="lb">${esc(FBY[n].l)}</label>${inp(n)}`).join('');
+  bar([{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }, {
+    t: 'SALVA', fn: () => {
+      m.querySelectorAll('[data-n]').forEach(el => { let v = el.value; if (el.type === 'date' && v) { const [y, mo, da] = v.split('-'); v = `${da}/${mo}/${y}`; } d[+el.dataset.n] = v; });
+      saveOps([d]);
+    }
+  }]);
+}
+
+/* ---------- elenco ---------- */
+const qtyTxt = f => [[10, '+', 'kg olive'], [11, '−', 'kg olive'], [21, '+', 'kg sansa'], [22, '−', 'kg sansa'], [23, '+', 'kg olio'], [24, '−', 'kg olio'], [25, '+', 'l conf.'], [26, '−', 'l conf.']].filter(([n]) => f[n] !== '' && f[n] != null).map(([n, s, u]) => `${s}${fmt(f[n])} ${u}`).join('  ');
+const stat = o => { const v = validate(o, S.cfg, S.ops); return v.some(x => x.lv === 'err') ? ['e', 'Da completare'] : o.sent ? ['s', 'Inviata'] : ['p', 'Da inviare']; };
+function vList(m) {
+  if (!S.ops.length) { m.innerHTML = `<div class="empty">Nessuna registrazione.<br>Usa i tasti della pagina iniziale.</div>`; bar(null); return; }
+  const ops = [...S.ops].sort((a, b) => b.created.localeCompare(a.created));
+  let last = '', h = '';
+  for (const o of ops) {
+    if (o.f[4] !== last) { last = o.f[4]; h += `<div class="day">${esc(last)}</div>`; }
+    const [c, t] = stat(o);
+    h += `<button class="op" data-u="${o.uid}" style="margin-bottom:10px"><span class="c">${esc(o.f[7])}</span><span class="d"><b>${esc((OPS[o.f[7]] || {}).d || o.f[7])}</b><small>n. ${esc(o.f[3])} · ${esc(qtyTxt(o.f) || soggName(o.f[8]))}</small></span><span class="st ${c}">${t}</span></button>`;
+  }
+  m.innerHTML = h;
+  m.querySelectorAll('[data-u]').forEach(b => b.onclick = () => go({ view: 'detail', uid: b.dataset.u }));
+  bar(null);
+}
+function vDetail(m) {
+  const o = S.ops.find(x => x.uid === V.uid); if (!o) return home();
+  const iss = validate(o, S.cfg, S.ops);
+  const rows = FL.filter(f => o.f[f.n] !== '' && o.f[f.n] != null && ![49].includes(f.n)).map(f => {
+    let v = o.f[f.n];
+    if (f.n === 7) v = `${v} · ${(OPS[v] || {}).d || ''}`; else if (f.n === 8 || f.n === 9) v = soggName(v); else if (f.n === 15 || f.n === 16) v = catName(v);
+    else if (f.n === 17 || f.n === 19) v = (D.macro.find(x => String(x[0]) === String(v)) || [, v])[1]; else if (f.t === 'Q') v = fmt(v); else if (f.t === 'F') v = 'sì';
+    return `<div><span>${esc(f.l)}</span><b>${esc(v)}</b></div>`;
+  }).join('');
+  m.innerHTML = `<div class="sum">${rows}</div>` + (iss.length ? `<div class="warn"><b>Da verificare:</b><br>${iss.map(i => '• ' + esc(i.msg)).join('<br>')}</div>` : '') + (o.sent ? `<p class="hint" style="margin-top:12px">Già inviata. Per correggerla usa il PC.</p>` : '');
+  bar(o.sent ? null : [{ t: V.sure ? 'Tocca ancora per eliminare' : 'Elimina', cls: 'red', fn: () => { if (!V.sure) { V.sure = true; render(); return; } S.ops = S.ops.filter(x => x.uid !== o.uid); save(); back(); msg('Eliminata', 'ok'); } }]);
+}
+
+/* ---------- invio ---------- */
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+async function saveFile(name, mime, text) {
+  if (window.AndroidBridge) {
+    const r = AndroidBridge.saveFile(name, mime, b64(text));
+    if (r !== 'ok') { msg('Errore: ' + r, 'err'); return false; }
+    return true;
+  }
+  if (window.claude && claude.use) {
+    const dl = await claude.use('downloads').catch(() => null);
+    if (!dl) { msg('Salvataggio file non disponibile qui', 'err'); return false; }
+    try { await dl.save({ filename: name, data: text }); return true; }
+    catch (e) { if (e.code === 'rejected_extension' && /\.TXT$/.test(name)) return saveFile(name.replace(/\.TXT$/, '.txt'), mime, text); if (e.code !== 'declined') msg('Salvataggio non riuscito', 'err'); return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; document.body.append(a); a.click(); a.remove();
+  return true;
+}
+const stamp = () => { const d = new Date(); return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`; };
+function vSend(m) {
+  const pend = S.ops.filter(o => !o.sent);
+  const errs = pend.filter(o => validate(o, S.cfg, S.ops).some(x => x.lv === 'err'));
+  m.innerHTML = `<p class="q">${pend.length ? `${pend.length} registrazioni da inviare` : 'Tutto inviato'}</p>` +
+    `<p class="hint">«Invia al PC» crea un file da mandare (email, WhatsApp, Drive) a chi gestisce il registro sul computer. Il file resta anche nella cartella Download/RegistroOlio.</p>` +
+    `<button class="big" id="toPc" style="width:100%;min-height:96px;font-size:26px" ${pend.length ? '' : 'disabled'}>Invia al PC</button>` +
+    (errs.length ? `<div class="warn">${errs.length} registrazioni da completare (vedi Registrazioni) non possono andare nel file per SIAN, ma puoi mandarle al PC.</div>` : '') +
+    `<p class="sec-t">Per chi carica da solo su SIAN</p><button class="big gold" id="toSian" style="width:100%" ${pend.length && !errs.length ? '' : 'disabled'}>File per il portale SIAN</button>` +
+    `<p class="sec-t">Sicurezza</p><button class="big sec" id="bk" style="width:100%">Copia di tutte le registrazioni</button>`;
+  $('#toPc').onclick = async () => {
+    const out = { tipo: 'registro-olio-telefono', versione: 1, creato: new Date().toISOString(), cfg: { cuaa: S.cfg.cuaa, stab: S.cfg.stab, deno: S.cfg.deno }, ops: pend.map(({ uid, f, created }) => ({ uid, f, created })) };
+    if (await saveFile(`registro-telefono_${S.cfg.cuaa || 'frantoio'}_${stamp()}.json`, 'application/json', JSON.stringify(out))) {
+      pend.forEach(o => o.sent = true); S.cfg.next = nextNum(); save(); render(); msg('File creato ✓', 'ok');
+    }
+  };
+  $('#toSian').onclick = async () => {
+    const txt = pend.map(o => recordLine(o, S.cfg)).join('\r\n') + '\r\n';
+    if (await saveFile(fileName({ ...S.cfg, prog: 1 }).replace(/_00001_/, `_${String(new Date().getHours() * 100 + new Date().getMinutes()).padStart(5, '0')}_`), 'text/plain', txt)) {
+      pend.forEach(o => o.sent = true); save(); render(); msg('File per SIAN creato ✓', 'ok');
+    }
+  };
+  $('#bk').onclick = () => saveFile(`registro-backup_${stamp()}.json`, 'application/json', JSON.stringify({ tipo: 'registro-olio-telefono', versione: 1, backup: true, cfg: S.cfg, ops: S.ops }));
+  bar(null);
+}
+
+/* ---------- impostazioni ---------- */
+function vSettings(m) {
+  const c = S.cfg;
+  m.innerHTML = `<p class="sec-t" style="margin-top:4px">Dati del frantoio</p>
+    <label class="lb">Nome</label><input class="inp" id="sDeno" value="${esc(c.deno)}">
+    <label class="lb">CUAA (partita IVA o codice fiscale)</label><input class="inp" id="sCuaa" value="${esc(c.cuaa)}" autocapitalize="characters" maxlength="16">
+    <label class="lb">Id stabilimento SIAN</label><input class="inp" id="sStab" value="${esc(c.stab)}" inputmode="numeric" maxlength="10">
+    <label class="lb">Prossimo numero operazione</label><input class="inp" id="sNext" value="${nextNum()}" inputmode="numeric">
+    <label class="lb">Origine abituale delle olive</label><select class="inp" id="sMac">${D.macro.slice(0, 5).map(([k, t]) => `<option value="${k}" ${String(c.macro) === String(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    <label class="tog"><input type="checkbox" id="sBio" ${c.bio ? 'checked' : ''}> Frantoio biologico</label>
+    <label class="tog"><input type="checkbox" id="sFr" ${c.freddo ? 'checked' : ''}> Estrazione a freddo di solito</label>
+    <p class="sec-t">Dal PC</p><p class="hint">Importa il file «configurazione per il telefono» preparato sul computer: carica dati, fornitori, clienti e silos.</p>
+    <button class="big gold" id="imp" style="width:100%">Importa configurazione</button>
+    <p class="sec-t">Fornitori e clienti (${S.sogg.length})</p>
+    <div class="list">${S.sogg.map((s, i) => `<div class="pick" style="cursor:default"><span>${esc(s.deno)}<small>codice ${esc(s.cod)} · ${esc(s.stato || 'IT')}</small></span><button class="del" data-ds="${i}" style="margin-left:auto">✕</button></div>`).join('')}</div>
+    <div class="mini" style="margin-top:10px"><input class="inp" id="nsCod" placeholder="Codice SIAN" inputmode="numeric" style="flex:.8"><input class="inp" id="nsDen" placeholder="Nome"></div>
+    <div class="mini" style="margin-top:10px"><select class="inp" id="nsSt" style="flex:.8"><option value="IT">Italia</option><option value="CE">UE</option><option value="NE">Extra UE</option></select><button class="big sec" id="nsAdd" style="min-height:60px">+ Aggiungi</button></div>
+    <p class="sec-t">Silos (${S.silos.length})</p>
+    <div class="list">${S.silos.map((s, i) => `<div class="pick" style="cursor:default"><span>${esc(s.cod)}<small>${esc(s.desc || '')}</small></span><button class="del" data-dr="${i}" style="margin-left:auto">✕</button></div>`).join('')}</div>
+    <div class="mini" style="margin-top:10px"><input class="inp" id="nrCod" placeholder="Codice" style="flex:.8" autocapitalize="characters"><input class="inp" id="nrDes" placeholder="Descrizione"></div>
+    <button class="big sec" id="nrAdd" style="width:100%;margin-top:10px;min-height:60px">+ Aggiungi silos</button>`;
+  const keep = () => { Object.assign(c, { deno: $('#sDeno').value.trim(), cuaa: $('#sCuaa').value.trim().toUpperCase(), stab: $('#sStab').value.trim(), next: +$('#sNext').value || 1, macro: $('#sMac').value, bio: $('#sBio').checked, freddo: $('#sFr').checked }); save(); };
+  m.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { keep(); S.sogg.splice(+b.dataset.ds, 1); save(); render(); });
+  m.querySelectorAll('[data-dr]').forEach(b => b.onclick = () => { keep(); S.silos.splice(+b.dataset.dr, 1); save(); render(); });
+  $('#nsAdd').onclick = () => { const cod = $('#nsCod').value.trim(), deno = $('#nsDen').value.trim(); if (!/^\d+$/.test(cod) || !deno) return msg('Serve codice SIAN numerico e nome', 'err'); keep(); S.sogg.push({ cod, deno, stato: $('#nsSt').value }); save(); render(); };
+  $('#nrAdd').onclick = () => { const cod = $('#nrCod').value.trim().toUpperCase(); if (!cod) return msg('Scrivi il codice del silos', 'err'); keep(); S.silos.push({ cod, desc: $('#nrDes').value.trim() }); save(); render(); };
+  $('#imp').onclick = () => { keep(); const f = $('#fIn'); f.value = ''; f.click(); };
+  bar([{ t: 'Salva', fn: () => { keep(); const err = validate({ f: { 3: '1', 4: today(), 7: 'Z', 49: 'I' } }, c).filter(x => x.n === 1 || x.n === 2); if (err.length) msg(err[0].msg, 'err'); else { msg('Impostazioni salvate ✓', 'ok'); home(); } } }]);
+}
+$('#fIn').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const j = JSON.parse(await file.text());
+    if (j.tipo !== 'registro-olio-config') throw new Error('non è una configurazione del PC');
+    Object.assign(S.cfg, { cuaa: j.cfg.cuaa || S.cfg.cuaa, stab: j.cfg.stab || S.cfg.stab, deno: j.cfg.deno || S.cfg.deno });
+    S.cfg.next = Math.max(+S.cfg.next || 1, +j.cfg.next || 1);
+    if (Array.isArray(j.sogg)) S.sogg = j.sogg.map(s => ({ cod: String(s.cod), deno: String(s.deno || ''), stato: s.stato || 'IT' })).filter(s => s.cod);
+    if (Array.isArray(j.silos)) S.silos = j.silos.map(s => ({ cod: String(s.cod), desc: String(s.desc || '') })).filter(s => s.cod);
+    save(); render(); msg(`Importati ${S.sogg.length} soggetti e ${S.silos.length} silos ✓`, 'ok');
+  } catch (err) { msg('Import non riuscito: ' + err.message, 'err'); }
+};
+
+render();
+}
+
+</script>
+</body>
+</html>
