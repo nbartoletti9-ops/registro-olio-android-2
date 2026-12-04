@@ -127,6 +127,8 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 .mancino .display{text-align:left}
 .mancino .srow{flex-direction:row-reverse}
 
+.tkg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tkc{background:var(--card);border:3px solid var(--line);border-radius:18px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}.tkc.bad{border-color:var(--err)}.tkc svg{width:96px;height:auto}.tkc b{font-size:20px}.tkc span{font-size:19px;font-weight:700}.tkc small{color:var(--mut);font-size:14px}
+.sum .neg{color:var(--err)}
 </style>
 </head>
 <body>
@@ -328,7 +330,7 @@ const RIEP_VOCI = [
   ['conf', 'Olio confezionato', 'l'], ['confUscito', 'Confezionato uscito', 'l'], ['sansa', 'Sansa prodotta', 'kg'],
 ];
 const RIEP_Q = [[10, '+', 'kg olive'], [11, '−', 'kg olive'], [21, '+', 'kg sansa'], [22, '−', 'kg sansa'], [23, '+', 'kg olio'], [24, '−', 'kg olio'], [25, '+', 'l conf.'], [26, '−', 'l conf.']];
-function riepCalc(ops) {
+function riepCalc(ops, perc) {
   const n = v => { const x = parseNum(v); return x && isFinite(x) ? x : 0; };
   const t = { oliveIn: 0, molite: 0, prodotto: 0, caricato: 0, uscito: 0, conf: 0, confUscito: 0, sansa: 0, mov: 0 };
   const tipo = new Map(), forn = new Map();
@@ -339,7 +341,7 @@ function riepCalc(ops) {
     if (/^A/.test(c)) t.oliveIn += n(f[10]);
     if (c === 'B0' || c === 'B3') t.molite += n(f[11]);
     if (/^B[123]$/.test(c)) t.prodotto += n(f[23]);
-    t.sansa += n(o.sansa_kg) + (/^B/.test(c) ? n(f[21]) : 0);
+    t.sansa += (typeof sansaOp === 'function' ? sansaOp(o, perc) : n(o.sansa_kg)) + (/^B/.test(c) ? n(f[21]) : 0);
     if (/^C\d/.test(c)) t.caricato += n(f[23]);
     if (/^S\d/.test(c)) { t.uscito += n(f[24]); t.confUscito += n(f[26]); }
     if (c === 'L' || c === 'L1') t.conf += n(f[25]);
@@ -803,12 +805,29 @@ function grafTooltip(root) {
     const show = e => {
       if (!tip) { tip = document.createElement('div'); tip.className = 'ctip'; document.body.append(tip); }
       tip.textContent = g.dataset.tip; tip.hidden = false;
-      const p = e.touches ? e.touches[0] : e, w = tip.offsetWidth;
+      const p = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e, w = tip.offsetWidth; if (p.clientX == null) return;
       tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, p.clientX - w / 2)) + 'px'; tip.style.top = Math.max(6, p.clientY - 44) + 'px';
     };
-    g.addEventListener('mousemove', show); g.addEventListener('mouseleave', hide); g.addEventListener('touchstart', show, { passive: true });
+    g.addEventListener('mousemove', show); g.addEventListener('mouseleave', hide);
+    g.addEventListener('touchstart', e => { show(e); clearTimeout(grafTooltip.t); grafTooltip.t = setTimeout(hide, 2500); }, { passive: true });
   });
   root.addEventListener('scroll', hide, { passive: true });
+  if (!grafTooltip.doc) { grafTooltip.doc = true; document.addEventListener('touchstart', e => { if (!e.target.closest || !e.target.closest('.chart [data-tip]')) document.querySelectorAll('.ctip').forEach(t => t.hidden = true); }, { passive: true }); window.addEventListener('scroll', () => document.querySelectorAll('.ctip').forEach(t => t.hidden = true), { passive: true }); }
+}
+
+// disegno di un silos con il livello (comune a gestionale e telefono)
+function tankSvg(t) {
+  const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const cap = numq(t.capacita_kg), p = cap ? Math.max(0, Math.min(1, t.kg / cap)) : 0, over = cap && t.kg > cap, neg = t.kg < 0;
+  const H = 150, y0 = 18, h = H - y0 - 12, fillH = Math.round(h * p);
+  const col = neg || over ? '#b3261e' : +t.cat === 2 ? '#c9a000' : +t.cat === 4 ? '#8a6d3b' : +t.cat === 3 ? '#d8b75a' : '#b9a23a';
+  return `<svg viewBox="0 0 120 ${H}" width="120" height="${H}" role="img" aria-label="Silos ${e(t.codice)}: ${fmtq(t.kg)} kg">
+    <ellipse cx="60" cy="${y0}" rx="44" ry="9" fill="#e9e5d6" stroke="#8b8f7a"/>
+    <rect x="16" y="${y0}" width="88" height="${h}" fill="#f6f4ec" stroke="#8b8f7a"/>
+    ${fillH > 0 ? `<rect x="16" y="${y0 + h - fillH}" width="88" height="${fillH}" fill="${col}" opacity=".88"/><ellipse cx="60" cy="${y0 + h - fillH}" rx="44" ry="8" fill="${col}"/>` : ''}
+    <ellipse cx="60" cy="${y0 + h}" rx="44" ry="9" fill="${fillH > 0 ? col : '#e9e5d6'}" stroke="#8b8f7a"/>
+    <line x1="16" y1="${y0}" x2="16" y2="${y0 + h}" stroke="#8b8f7a"/><line x1="104" y1="${y0}" x2="104" y2="${y0 + h}" stroke="#8b8f7a"/>
+    <text x="60" y="${y0 + h / 2 + 6}" text-anchor="middle" font-size="18" font-weight="700" fill="${p > .45 ? '#fff' : '#1b2109'}">${cap ? Math.round(t.kg / cap * 100) + '%' : '—'}</text></svg>`;
 }
 
 </script>
@@ -848,8 +867,8 @@ const API = window.__MAPI__ || {
   delOp: id => q(sb.from('operazioni').delete().eq('id', id)),
   assistente: async body => {
     const { data, error } = await sb.functions.invoke('assistente', { body });
-    if (error) { let m = error.message; try { const j = await error.context.json(); m = j.messaggio || m; } catch (e) {} throw new Error(/Failed to (fetch|send)/i.test(m) ? 'Nessuna connessione' : m); }
-    if (!data || !data.ok) throw new Error((data && data.messaggio) || 'Lettura non riuscita');
+    if (error) { let m = error.message; const st = error.context && error.context.status; try { const j = await error.context.json(); m = j.messaggio || (st === 404 ? 'La funzione «assistente» non è pubblicata su Supabase (Edge Functions)' : st ? `Errore del servizio (codice ${st})` : m); } catch (e) { if (st === 404) m = 'La funzione «assistente» non è pubblicata su Supabase (Edge Functions)'; else if (st) m = `Errore del servizio (codice ${st})`; } throw new Error(/Failed to (fetch|send)/i.test(m) ? 'Nessuna connessione' : m); }
+    if (!data || !data.ok) throw new Error((data && data.messaggio) || `Risposta inattesa dal servizio di lettura: ${String(typeof data === 'string' ? data : JSON.stringify(data)).slice(0, 120)}`);
     return data;
   },
   avvisi: () => q(sb.from('avvisi').select('*').eq('pubblicato', true).order('creato_il', { ascending: false }).limit(60)),
@@ -915,7 +934,7 @@ async function refresh() {
       const ch = await API.chiusure(stb.id), ult = ultimaChiusa(ch), og = await API.opsGiac(stb.id, ult ? ult.fine : null);
       S.perc = stb.raw.perc_sansa ?? null; S.chiusoFino = chiusoFino(ch);
       const G = calcGiacenze(si.filter(x => x.attivo !== false), lo, og, { perc: S.perc, chiusure: ch });
-      S.giac = { tanks: G.tanks.map(t => ({ codice: t.codice, kg: t.kg, capacita_kg: t.capacita_kg })), lotti: G.lotti.map(l => ({ codice: l.codice, litri: l.litri })), olive: G.olive, sansa: G.sansa };
+      S.giac = { tanks: G.tanks.map(t => ({ codice: t.codice, kg: t.kg, capacita_kg: t.capacita_kg, cat: t.cat || null, descrizione: t.descrizione || '' })), lotti: G.lotti.map(l => ({ codice: l.codice, litri: l.litri, categoria: l.categoria || null, formato_l: l.formato_l || null })), olive: G.olive, sansa: G.sansa, quando: new Date().toISOString() };
     } catch (e) { S.giac = null; }
     applyStab();
   }
@@ -1084,7 +1103,7 @@ function header() {
   } else if (['login', 'wait', 'choose'].includes(V.view)) {
     h.innerHTML = `<h1>Registro Olio<small>${V.view === 'choose' ? 'scegli lo stabilimento' : 'accesso'}</small></h1>`;
   } else {
-    const t = V.view === 'flow' ? FLOWS[V.flow].title : V.view === 'altro' || V.view === 'form' ? 'Altra operazione' : { ztipo: 'Operazione Z', blocco: 'Controllo', list: 'Registrazioni', send: 'Invio', settings: 'Impostazioni', detail: 'Registrazione', riep: 'Riepiloghi', leggi: 'Foto documento', scrivi: 'Comando', ai: 'Assistente', avvisi: 'Avvisi', avviso: 'Avviso', daop: 'DAOP', daopShow: 'Scheda DAOP', daopEmit: 'DAOP emesso', daopEsito: 'Esito DAOP' }[V.view] || '';
+    const t = V.view === 'flow' ? FLOWS[V.flow].title : V.view === 'altro' || V.view === 'form' ? 'Altra operazione' : { giac: 'Giacenze', ztipo: 'Operazione Z', blocco: 'Controllo', list: 'Registrazioni', send: 'Invio', settings: 'Impostazioni', detail: 'Registrazione', riep: 'Riepiloghi', leggi: 'Foto documento', scrivi: 'Comando', ai: 'Assistente', avvisi: 'Avvisi', avviso: 'Avviso', daop: 'DAOP', daopShow: 'Scheda DAOP', daopEmit: 'DAOP emesso', daopEsito: 'Esito DAOP' }[V.view] || '';
     h.innerHTML = `<button class="hbtn" id="hBack" aria-label="Indietro">‹</button><h1>${esc(t)}</h1><button class="hbtn" id="hHome" aria-label="Home" style="font-size:20px">⌂</button>`;
     $('#hBack').onclick = () => { if (!back()) home(); };
     $('#hHome').onclick = home;
@@ -1105,6 +1124,7 @@ function toggleMenu() {
   const nAv = avvNonLetti(S.avv || [], S.letti || []).length;
   el.innerHTML = `<div class="mbox" role="menu">
     <button role="menuitem" data-g="avvisi"><b>Avvisi${nAv ? ` · ${nAv} nuovi` : ''}</b><small>comunicazioni e scadenze del registro</small></button>
+    <button role="menuitem" data-g="giac"><b>Giacenze</b><small>tank di olio sfuso, lotti, olive e sansa</small></button>
     <button role="menuitem" data-g="riep"><b>Riepiloghi e conteggi</b><small>olive, olio, lotti per periodo</small></button>
     <button role="menuitem" data-g="daop"><b>DAOP · documento di trasporto</b><small>prepara e copia sul portale SIAN</small></button>
     <button role="menuitem" data-g="list"><b>Registrazioni</b><small>elenco dei movimenti</small></button>
@@ -1114,11 +1134,11 @@ function toggleMenu() {
   document.body.append(el); $('#hMenu').setAttribute('aria-expanded', 'true');
 }
 function render() {
-  closeMenu();
+  closeMenu(); document.querySelectorAll('.ctip').forEach(t => t.hidden = true);
   if (!S.user && V.view !== 'login') V = { view: 'login', mode: V.mode || 'login' };
   header();
   const m = $('#mn');
-  const views = { home: vHome, flow: vFlow, list: vList, detail: vDetail, send: vSend, settings: vSettings, altro: vAltro, form: vForm, login: vLogin, wait: vWait, choose: vChoose, riep: vRiep, ztipo: vZtipo, blocco: vBlocco, leggi: vLeggi, scrivi: vScrivi, ai: vAI, avvisi: vAvvisi, avviso: vAvviso, daop: vDaop, daopShow: vDaopShow, daopEmit: vDaopEmit, daopEsito: vDaopEsito };
+  const views = { home: vHome, flow: vFlow, list: vList, detail: vDetail, send: vSend, settings: vSettings, altro: vAltro, form: vForm, login: vLogin, wait: vWait, choose: vChoose, riep: vRiep, giac: vGiac, ztipo: vZtipo, blocco: vBlocco, leggi: vLeggi, scrivi: vScrivi, ai: vAI, avvisi: vAvvisi, avviso: vAvviso, daop: vDaop, daopShow: vDaopShow, daopEmit: vDaopEmit, daopEsito: vDaopEsito };
   (views[V.view] || vHome)(m);
 }
 
@@ -1330,6 +1350,22 @@ function vSend(m) {
 }
 
 /* ---------- riepiloghi e conteggi ---------- */
+// giacenze dello stabilimento: tank, lotti, olive e sansa (con i movimenti ancora da inviare)
+function vGiac(m) {
+  const st = stabCorr();
+  if (!S.giac) { m.innerHTML = `<p class="q">Giacenze</p><div class="warn">Giacenze non disponibili: servono la rete e l'aggiornamento dei dati.</div>`; bar([{ t: 'Pagina iniziale', cls: 'sec', fn: home }, { t: 'Aggiorna', fn: async () => { await refresh(); render(); } }]); return; }
+  const G = JSON.parse(JSON.stringify(S.giac)), coda = S.queue.filter(x => x.stabilimento_id === (st && st.id));
+  for (const o of coda) { const d = deltaOp({ data: o.data, codice: o.codice, campi: o.campi }, S.perc); for (const [k, v] of Object.entries(d.silos)) { let t = G.tanks.find(x => x.codice === k); if (!t) G.tanks.push(t = { codice: k, kg: 0 }); t.kg = r3(t.kg + v); } for (const [k, v] of Object.entries(d.lotti)) { let l = G.lotti.find(x => x.codice === k); if (!l) G.lotti.push(l = { codice: k, litri: 0 }); l.litri = r3(l.litri + v); } G.olive = r3(G.olive + d.olive); G.sansa = r3(G.sansa + d.sansa); }
+  const tot = G.tanks.reduce((a, t) => a + t.kg, 0), cap = G.tanks.reduce((a, t) => a + numq(t.capacita_kg), 0), lot = G.lotti.filter(l => Math.abs(l.litri) > 0.0005), totL = lot.reduce((a, l) => a + l.litri, 0);
+  const quando = S.giac.quando ? new Date(S.giac.quando).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  m.innerHTML = `<div class="kgrid"><div class="kc"><b>${fmt(Math.round(tot))} kg</b><span>Olio sfuso${cap ? ` · ${Math.round(tot / cap * 100)}% pieno` : ''}</span></div><div class="kc"><b>${fmt(Math.round(totL))} l</b><span>Olio confezionato</span></div><div class="kc"><b>${fmt(Math.round(G.olive))} kg</b><span>Olive</span></div><div class="kc"><b>${fmt(Math.round(G.sansa))} kg</b><span>Sansa</span></div></div>
+    <p class="sec-t">Tank di olio sfuso</p>
+    ${G.tanks.length ? `<div class="tkg">${G.tanks.map(t => `<div class="tkc ${t.kg < -0.0005 || (numq(t.capacita_kg) && t.kg > numq(t.capacita_kg)) ? 'bad' : ''}">${tankSvg(t)}<b>${esc(t.codice)}</b><span>${fmt(t.kg)} kg</span><small>${t.capacita_kg ? 'su ' + fmt(t.capacita_kg) + ' kg' : 'capacità non indicata'}</small><small>${esc(catName(t.cat) || '—')}</small></div>`).join('')}</div>` : '<p class="hint">Nessun silos: si aggiungono dal gestionale.</p>'}
+    <p class="sec-t">Olio confezionato per lotto</p>
+    ${lot.length ? `<div class="sum">${lot.map(l => `<div><span><b>${esc(l.codice)}</b><br><small>${esc(catName(l.categoria) || '')}${l.formato_l ? ` · ${fmt(Math.floor(l.litri / l.formato_l + 1e-9))} conf. da ${fmt(l.formato_l)} l` : ''}</small></span><b class="${l.litri < 0 ? 'neg' : ''}">${fmt(l.litri)} l</b></div>`).join('')}</div>` : '<p class="hint">Nessun lotto in giacenza.</p>'}
+    <p class="hint" style="margin-top:14px">Calcolate dai movimenti registrati${quando ? `, aggiornate il ${quando}` : ''}${coda.length ? `, comprese ${coda.length} registrazioni ancora da inviare` : ''}. Non sono lette dal SIAN.</p>`;
+  bar([{ t: 'Pagina iniziale', cls: 'sec', fn: home }, { t: 'Aggiorna', fn: async b => { await refresh(); render(); } }]);
+}
 function vRiep(m) {
   const per = V.per || 'mese', P = riepPeriodo(per), st = stabCorr();
   m.innerHTML = `<div class="chips">${RIEP_PER.map(([k, l]) => `<button class="chip ${k === per ? 'on' : ''}" data-p="${k}">${l}</button>`).join('')}</div>
@@ -1338,7 +1374,7 @@ function vRiep(m) {
   bar(null);
   const show = (ops, parziale) => {
     const el = $('#rB'); if (!el || V.view !== 'riep') return;
-    const R = riepCalc(ops), t = R.t;
+    const R = riepCalc(ops, S.perc), t = R.t;
     if (!t.mov) { el.innerHTML = `<div class="empty">Nessun movimento in questo periodo.</div>`; return; }
     const voci = RIEP_VOCI.filter(([k]) => k === 'resa' ? t.resa != null : t[k]);
     el.innerHTML = (parziale ? `<div class="warn">Senza rete: conteggio sugli ultimi movimenti presenti sul telefono.</div>` : '') +
