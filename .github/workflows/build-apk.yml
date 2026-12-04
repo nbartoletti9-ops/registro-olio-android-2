@@ -1,3 +1,6 @@
+# Compila l'APK su GitHub a ogni modifica (o a mano da "Actions" → "Compila APK" → "Run workflow").
+# Il file da installare si scarica dalla pagina dell'esecuzione, sezione "Artifacts".
+# Con i 4 Secrets FIRMA_* l'APK è firmato sempre con la stessa chiave: gli aggiornamenti si installano sopra.
 name: Compila APK
 
 on:
@@ -16,13 +19,38 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepara la firma
+        env:
+          KS: ${{ secrets.FIRMA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/firma.jks"
+            echo "FIRMA_KEYSTORE_FILE=$RUNNER_TEMP/firma.jks" >> "$GITHUB_ENV"
+            echo "Firma fissa: attiva"
+          else
+            echo "::warning::Firma fissa NON configurata (mancano i Secrets FIRMA_*): APK di prova, per aggiornare andrà disinstallata la versione precedente"
+          fi
       - name: Compila
+        env:
+          FIRMA_STORE_PASSWORD: ${{ secrets.FIRMA_STORE_PASSWORD }}
+          FIRMA_KEY_PASSWORD: ${{ secrets.FIRMA_KEY_PASSWORD }}
+          FIRMA_ALIAS: ${{ secrets.FIRMA_ALIAS }}
         run: |
           DIR=$(dirname "$(find . -name settings.gradle -not -path './.git/*' | head -1)")
           echo "Progetto trovato in: $DIR"
           cd "$DIR"
-          gradle assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/RegistroOlio.apk"
+          if [ -n "$FIRMA_KEYSTORE_FILE" ]; then
+            gradle assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/RegistroOlio.apk"
+          else
+            gradle assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/RegistroOlio.apk"
+          fi
+      - name: Controlla la firma
+        run: |
+          AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          if [ -n "$AS" ]; then "$AS" verify --print-certs RegistroOlio.apk | grep -E "Signer #1 certificate (DN|SHA-256)" || true; fi
+          rm -f "$RUNNER_TEMP/firma.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: RegistroOlio-apk
