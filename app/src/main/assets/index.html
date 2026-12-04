@@ -77,6 +77,33 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 .sync.wait{background:#e0a800;color:#1b2109}.sync.ok{background:rgba(255,255,255,.12)}
 .tile:disabled{opacity:.45}
 .badge{background:var(--gold);color:#1b2109;border-radius:999px;padding:2px 10px;font-size:18px;margin-left:6px}
+.menu{position:fixed;inset:0;z-index:20;background:rgba(20,26,8,.45)}
+.mbox{position:absolute;top:76px;right:10px;left:10px;max-width:520px;margin-left:auto;background:var(--card);border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:hidden}
+.mbox button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:16px 20px;min-height:76px}
+.mbox button:last-child{border:0}.mbox b{display:block;font-size:22px}.mbox small{color:var(--mut);font-size:16px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:10px 16px;font-size:18px;font-weight:700;min-height:52px}
+.chip.on{background:var(--ol);border-color:var(--ol);color:#fff}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.kc{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.kc b{font-size:26px;color:var(--ol);line-height:1.1}.kc span{font-size:16px;color:var(--mut);font-weight:600}
+.sum span small{display:block;font-size:15px;margin-top:2px}#rB .sum div>b{white-space:nowrap}.sum .cod{font:800 16px ui-monospace,monospace;color:var(--ol);margin-right:4px}
+.cpl{background:var(--card);border:2px solid var(--line);border-radius:18px;overflow:hidden}
+.cpl .r{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.cpl .r:last-child{border:0}.cpl .r span{display:block;color:var(--mut);font-size:15px}.cpl .r b{font-size:20px;overflow-wrap:anywhere}
+.cpl .r.bad{background:#fde8e6}.cpl .er{grid-column:1/-1;margin:0;color:var(--err);font-weight:700;font-size:16px}.cpl .r .inp{margin:0}
+.cpb{border:2px solid var(--line);background:#f4f1e6;border-radius:12px;min-height:48px;padding:0 14px;font-weight:700;font-size:17px}.cpb.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.okbox{background:#e6f2df;border:2px solid #9cc68c;border-radius:16px;padding:12px 16px;margin:12px 0;font-size:18px}
+.avsq{width:100%;margin-top:14px;flex-direction:row;gap:14px;min-height:76px}.avsq b{font-size:26px}
+.avb{display:block;width:100%;text-align:left;background:#fff6d6;border:3px solid var(--gold);border-radius:18px;padding:14px 16px;margin:0 0 14px;font-size:19px;line-height:1.35}
+.avb.urg{background:#fde8e6;border-color:var(--err)}.avb small{display:block;color:var(--mut);font-size:15px;margin-top:4px}
+.st.w{background:#fff0c2;color:#7a5600}.avc.urgente{border-color:#e9a59c}.avc.importante{border-color:#ecd48a}
+.avd{background:var(--card);border:2px solid var(--line);border-left:8px solid #b9c08f;border-radius:18px;padding:16px}.avd.importante{border-left-color:var(--gold)}.avd.urgente{border-left-color:var(--err)}
+.avd h2{font-size:24px;margin:10px 0 4px}.avd .st{font-size:15px;font-weight:700;padding:4px 8px;border-radius:8px}.avt{white-space:pre-wrap;font-size:20px}
+.aiRow .sq.ai{flex-direction:row;gap:12px;font-size:20px;font-weight:800;background:#fff6d6;border-color:var(--gold);min-height:84px}.aiRow .sq.ai svg{flex:none;color:var(--ol)}
+.aicard{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;margin:0 0 14px}.aicard.fatto{opacity:.6;border-style:dashed}
+.attesa{padding:40px 0}.spin{width:64px;height:64px;margin:0 auto 18px;border:7px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+.big svg{vertical-align:middle;margin-right:8px}
 @media(min-width:520px){.tile{font-size:28px}}
 </style>
 </head>
@@ -260,6 +287,196 @@ function rowsToOps(rows) {
 }
 if (typeof module !== 'undefined') module.exports = { parseNum, parseDate, normField, fmtField, recordLine, fileName, validate, rowsToOps, FL };
 
+/* ===== Riepiloghi e conteggi (comune a telefono e gestionale) ===== */
+const RIEP_PER = [['oggi', 'Oggi'], ['sett', 'Ultimi 7 giorni'], ['mese', 'Questo mese'], ['camp', 'Campagna']];
+const riepIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Campagna olearia: 1 luglio – 30 giugno
+function riepPeriodo(k, now = new Date()) {
+  const to = riepIso(now);
+  if (k === 'oggi') return { from: to, to, label: 'Oggi' };
+  if (k === 'sett') { const d = new Date(now); d.setDate(d.getDate() - 6); return { from: riepIso(d), to, label: 'Ultimi 7 giorni' }; }
+  if (k === 'mese') return { from: riepIso(new Date(now.getFullYear(), now.getMonth(), 1)), to, label: now.toLocaleString('it-IT', { month: 'long', year: 'numeric' }) };
+  const y = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  return { from: `${y}-07-01`, to, label: `Campagna ${y}/${String(y + 1).slice(2)}` };
+}
+const RIEP_VOCI = [
+  ['oliveIn', 'Olive entrate', 'kg'], ['molite', 'Olive molite', 'kg'], ['prodotto', 'Olio prodotto', 'kg'], ['resa', 'Resa', '%'],
+  ['caricato', 'Olio sfuso acquistato o caricato', 'kg'], ['uscito', 'Olio sfuso uscito', 'kg'],
+  ['conf', 'Olio confezionato', 'l'], ['confUscito', 'Confezionato uscito', 'l'], ['sansa', 'Sansa prodotta', 'kg'],
+];
+const RIEP_Q = [[10, '+', 'kg olive'], [11, '−', 'kg olive'], [21, '+', 'kg sansa'], [22, '−', 'kg sansa'], [23, '+', 'kg olio'], [24, '−', 'kg olio'], [25, '+', 'l conf.'], [26, '−', 'l conf.']];
+function riepCalc(ops) {
+  const n = v => { const x = parseNum(v); return x && isFinite(x) ? x : 0; };
+  const t = { oliveIn: 0, molite: 0, prodotto: 0, caricato: 0, uscito: 0, conf: 0, confUscito: 0, sansa: 0, mov: 0 };
+  const tipo = new Map(), forn = new Map();
+  for (const o of ops) {
+    if (o.stato === 'scartata') continue;
+    const c = o.codice || '', f = o.campi || {};
+    t.mov++;
+    if (/^A/.test(c)) t.oliveIn += n(f[10]);
+    if (c === 'B0' || c === 'B3') t.molite += n(f[11]);
+    if (/^B[123]$/.test(c)) { t.prodotto += n(f[23]); t.sansa += n(f[21]); }
+    if (/^C\d/.test(c)) t.caricato += n(f[23]);
+    if (/^S\d/.test(c)) { t.uscito += n(f[24]); t.confUscito += n(f[26]); }
+    if (c === 'L' || c === 'L1') t.conf += n(f[25]);
+    const r = tipo.get(c) || { codice: c, n: 0, q: {} };
+    r.n++; for (const [k] of RIEP_Q) if (n(f[k])) r.q[k] = (r.q[k] || 0) + n(f[k]);
+    tipo.set(c, r);
+    if (/^A/.test(c) && n(f[10])) { const k = String(f[8] || ''); const s = forn.get(k) || { cod: k, kg: 0, n: 0 }; s.kg += n(f[10]); s.n++; forn.set(k, s); }
+  }
+  t.resa = t.molite ? t.prodotto / t.molite * 100 : null;
+  const ord = new Map(D.ops.map((o, i) => [o.c, i]));
+  return { t, tipo: [...tipo.values()].sort((a, b) => (ord.get(a.codice) ?? 999) - (ord.get(b.codice) ?? 999)), forn: [...forn.values()].sort((a, b) => b.kg - a.kg) };
+}
+const riepFmt = (v, u) => v == null ? '—' : u === '%' ? v.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' %' : Math.round(v * 10) / 10 === 0 ? '0 ' + u : v.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' ' + u;
+const riepQtxt = q => RIEP_Q.filter(([k]) => q[k]).map(([k, s, u]) => `${s}${q[k].toLocaleString('it-IT', { maximumFractionDigits: 1 })} ${u}`).join('  ');
+
+/* ===== DAOP – Documento di Accompagnamento Olivicolo Provvisorio (comune a telefono e gestionale) =====
+   Regole dal Manuale DAOP AGEA-ICQRF v1.0 del 26/11/2026 (cap. 7 e allegato 1). */
+const DAOP_CAT = { A: { l: 'Olive', u: 'kg' }, B: { l: 'Olio sfuso', u: 'kg' }, C: { l: 'Olio confezionato', u: 'l' }, D: { l: 'Sansa', u: 'kg' } };
+const DAOP_STATI = { bozza: 'Bozza', emesso: 'Emesso', accettato: 'Accettato', rifiutato: 'Rifiutato' };
+const DAOP_SIAN_URL = 'https://www.sian.it';
+const daopVuoto = () => ({ mittente: {}, destinatario: {}, acquirente: {}, trasporto: {}, merci: [], note: '' });
+const daopCitta = (comune, prov) => [comune, prov ? `(${prov})` : ''].filter(Boolean).join(' ');
+const daopQ = v => { const n = parseNum(v); return n == null || !isFinite(n) ? '' : String(Math.round(n * 1000) / 1000).replace('.', ','); };
+
+function daopMittente(az, stab) {
+  return { rs: az.ragione_sociale || '', cf: az.cuaa || '', piva: az.partita_iva || '', indirizzo: (stab && stab.indirizzo) || az.indirizzo || '',
+    cap: (stab && stab.cap) || az.cap || '', citta: stab && stab.comune ? daopCitta(stab.comune, stab.provincia) : daopCitta(az.comune, az.provincia), tel: az.telefono || '' };
+}
+// soggetto (fornitore/cliente del gestionale) → dati DAOP
+function daopSoggetto(s) {
+  if (!s) return {};
+  const id = String(s.cf_piva || '').trim().toUpperCase();
+  return { rs: s.denominazione || '', cf: id, piva: /^\d{11}$/.test(id) ? id : '', indirizzo: s.indirizzo || '', cap: s.cap || '', citta: daopCitta(s.comune, s.provincia), cod: s.codice_sian != null ? String(s.codice_sian) : '' };
+}
+const DAOP_CAUSALI = [[/^S[123]$|^A(9|10)$|^G[34]$/, 'Vendita'], [/^S4$|^A11$|^G5$/, 'Trasferimento ad altro stabilimento'], [/^S5$/, 'Conto lavorazione'], [/^S10$|^A15$/, 'Reso al fornitore'], [/^S[069]$/, 'Vendita']];
+// merce trasportata ricavata da un movimento di uscita del registro (null se il codice non è un'uscita)
+function daopMerceDaMov(op) {
+  const c = op.codice || '', f = op.campi || {}, n = v => { const x = parseNum(v); return x && isFinite(x) && x > 0 ? x : 0; };
+  const cat = f[16] || f[15], catTxt = (D.cat.find(x => String(x[0]) === String(cat)) || [, ''])[1];
+  const mac = f[19] || f[17], origine = mac ? (D.macro.find(x => String(x[0]) === String(mac)) || [, ''])[1] : '';
+  if (/^A(9|10|11|15)$/.test(c) && n(f[11])) return { cat: 'A', desc: 'Olive da olio', q: n(f[11]), origine };
+  if (/^G[345]$/.test(c) && n(f[22])) return { cat: 'D', desc: 'Sansa vergine di olive', q: n(f[22]), origine };
+  if (/^S\d+$/.test(c)) {
+    if (n(f[26])) return { cat: 'C', desc: (catTxt || 'Olio di oliva') + (f[46] ? ` in confezioni da ${daopQ(f[46])} l` : ''), q: n(f[26]), lotto: f[28] || '', origine };
+    if (n(f[24])) return { cat: 'B', desc: catTxt || 'Olio di oliva', q: n(f[24]), origine };
+  }
+  return null;
+}
+function daopDaMov(op, az, stab, sogg) {
+  const d = daopVuoto(), f = op.campi || {};
+  d.mittente = daopMittente(az, stab);
+  d.destinatario = daopSoggetto(sogg.find(s => String(s.codice_sian) === String(f[8])));
+  const m = daopMerceDaMov(op); if (m) d.merci.push(m);
+  d.trasporto.causale = (DAOP_CAUSALI.find(([re]) => re.test(op.codice)) || [, ''])[1];
+  if (f[5]) d.note = `Documento ${f[5]}${f[6] ? ' del ' + f[6] : ''}`;
+  d.op_uid = op.uid || ''; d.op_numero = op.numero || '';
+  return d;
+}
+
+const DAOP_RE = { cf: /^([A-Z0-9]{16}|\d{11})$/, piva: /^\d{11}$/, cap: /^\d{5}$/, ora: /^([01]\d|2[0-3]):[0-5]\d$/ };
+// controlli come «Genera DAOP» sul SIAN: err = il SIAN lo rifiuterebbe, warn = da verificare
+function daopCheck(d, now = new Date()) {
+  const err = [], warn = [];
+  const sez = (k, nome, addr, obbl = true) => {
+    const s = d[k] || {};
+    if (!obbl && !['rs', 'cf', 'piva', 'indirizzo', 'cap', 'citta', 'tel'].some(x => String(s[x] || '').trim())) return;
+    if (!String(s.rs || '').trim()) err.push({ k: k + '.rs', msg: `${nome}: manca la ragione sociale` });
+    const cf = String(s.cf || '').trim().toUpperCase();
+    if (!cf) err.push({ k: k + '.cf', msg: `${nome}: manca il codice fiscale o CUAA` });
+    else if (!DAOP_RE.cf.test(cf)) err.push({ k: k + '.cf', msg: `${nome}: il codice fiscale deve avere 16 caratteri (persona) o 11 cifre (azienda)` });
+    if (s.piva && !DAOP_RE.piva.test(String(s.piva).trim())) err.push({ k: k + '.piva', msg: `${nome}: la partita IVA deve avere 11 cifre` });
+    if (s.cap && !DAOP_RE.cap.test(String(s.cap).trim())) err.push({ k: k + '.cap', msg: `${nome}: il CAP deve avere 5 cifre` });
+    if (!String(s.indirizzo || '').trim()) err.push({ k: k + '.indirizzo', msg: `${nome}: manca ${addr}` });
+  };
+  sez('mittente', 'Mittente', "l'indirizzo di partenza della merce");
+  sez('destinatario', 'Destinatario', "l'indirizzo di destinazione della merce");
+  sez('acquirente', 'Acquirente', "l'indirizzo dell'azienda", false);
+  if (d.destinatario && d.destinatario.cf && d.mittente && String(d.destinatario.cf).toUpperCase() === String(d.mittente.cf).toUpperCase())
+    warn.push({ k: 'destinatario.cf', msg: 'Il destinatario ha lo stesso codice fiscale del mittente: corretto solo per i trasferimenti tra stabilimenti propri' });
+  const t = d.trasporto || {};
+  if (t.ora) {
+    if (!DAOP_RE.ora.test(t.ora)) err.push({ k: 'trasporto.ora', msg: "L'ora di inizio trasporto va scritta come ore:minuti (es. 08:30)" });
+    else { const [h, mi] = t.ora.split(':').map(Number); if (h * 60 + mi < now.getHours() * 60 + now.getMinutes() - 5) warn.push({ k: 'trasporto.ora', msg: `L'ora di partenza ${t.ora} è già passata: il SIAN accetta solo un'ora successiva alla generazione (tolleranza 5 minuti)` }); }
+  }
+  const merci = d.merci || [];
+  if (!merci.length) err.push({ k: 'merci', msg: 'Inserisci almeno un prodotto' });
+  merci.forEach((m, i) => {
+    const p = `Prodotto ${i + 1}`;
+    if (!DAOP_CAT[m.cat]) err.push({ k: `merci.${i}.cat`, msg: `${p}: scegli la categoria` });
+    if (!String(m.desc || '').trim()) err.push({ k: `merci.${i}.desc`, msg: `${p}: manca la descrizione` });
+    const q = parseNum(m.q);
+    if (!(q > 0)) err.push({ k: `merci.${i}.q`, msg: `${p}: la quantità deve essere maggiore di zero` });
+    else if (Math.abs(Math.round(q * 1000) - q * 1000) > 1e-6) err.push({ k: `merci.${i}.q`, msg: `${p}: al massimo tre decimali` });
+    if (m.cat === 'C' && !String(m.lotto || '').trim()) err.push({ k: `merci.${i}.lotto`, msg: `${p}: per l'olio confezionato il lotto è obbligatorio` });
+    if (String(m.lotto || '').length > 20) err.push({ k: `merci.${i}.lotto`, msg: `${p}: il lotto può avere al massimo 20 caratteri` });
+  });
+  if (String(d.note || '').length > 2000) err.push({ k: 'note', msg: 'Note e dichiarazioni: al massimo 2000 caratteri' });
+  return { err, warn };
+}
+function daopTot(merci) {
+  const t = {}; for (const m of merci || []) { const u = (DAOP_CAT[m.cat] || {}).u; const q = parseNum(m.q); if (u && q > 0) t[u] = (t[u] || 0) + q; }
+  return Object.entries(t).map(([u, q]) => `${daopQ(q)} ${u}`).join(' + ');
+}
+const daopRiassunto = d => [(d.merci || []).map(m => (DAOP_CAT[m.cat] || {}).l).filter(Boolean).join(', '), daopTot(d.merci)].filter(Boolean).join(' · ');
+// campi nell'ordine della maschera «Compilazione DAOP» del SIAN
+function daopRighe(d) {
+  const S = (s, sez, addr, tel) => [['Ragione sociale', s.rs, 'rs'], ['Codice fiscale / CUAA', String(s.cf || '').toUpperCase(), 'cf'], ['Partita IVA', s.piva, 'piva'], [addr, s.indirizzo, 'indirizzo'], ['CAP', s.cap, 'cap'], ['Città', s.citta, 'citta'], ...(tel ? [['Telefono', s.tel, 'tel']] : [])].map(([l, v, k]) => [l, v, sez + '.' + k]);
+  const a = d.acquirente || {}, t = d.trasporto || {};
+  const out = [['Mittente', S(d.mittente || {}, 'mittente', 'Indirizzo di partenza della merce', true)], ['Destinatario', S(d.destinatario || {}, 'destinatario', 'Indirizzo di destinazione della merce')]];
+  if (['rs', 'cf', 'indirizzo'].some(k => a[k])) out.push(['Acquirente', S(a, 'acquirente', 'Indirizzo')]);
+  out.push(['Trasporto', [['Vettore', t.vettore, 'trasporto.vettore'], ['Causale del trasporto', t.causale, 'trasporto.causale'], ['Targa del veicolo', t.targa, 'trasporto.targa'], ['Porto', t.porto, 'trasporto.porto'], ['Ora inizio trasporto', t.ora, 'trasporto.ora']]]);
+  (d.merci || []).forEach((m, i) => out.push([`Prodotto ${i + 1}`, [['Categoria', (DAOP_CAT[m.cat] || {}).l, `merci.${i}.cat`], ['Descrizione prodotto', m.desc, `merci.${i}.desc`], ['Quantità', daopQ(m.q), `merci.${i}.q`], ['Unità', (DAOP_CAT[m.cat] || {}).u === 'l' ? 'Litri' : 'Chilogrammi', ''], ['Origine', m.origine, `merci.${i}.origine`], ['Indicazioni facoltative', m.ind, `merci.${i}.ind`], ['Note', m.note, `merci.${i}.note`], ['Lotto', m.lotto, `merci.${i}.lotto`]]]));
+  out.push(['Note e dichiarazioni', [['Note e dichiarazioni', d.note, 'note']]]);
+  return out;
+}
+
+/* ===== Avvisi e scadenze del registro (comune a telefono e gestionale) ===== */
+const AVV_LIV = { info: 'Informazione', importante: 'Importante', urgente: 'Urgente' };
+// Termine per registrare le operazioni sul SIAN: 3 giorni lavorativi (DM MASAF 28/10/2026, GU n. 276 del 26/11/2026, in vigore dal 27/11/2026).
+const REG_GIORNI = 3;
+// Scelta prudente: il sabato conta come giorno lavorativo, così la scadenza non viene mai indicata più tardi del dovuto.
+const SABATO_LAVORATIVO = true;
+const REG_FONTI = [['Portale SIAN', 'https://www.sian.it'], ['MASAF · ICQRF', 'https://www.masaf.gov.it'], ['AGEA', 'https://www.agea.gov.it']];
+const avvIt = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
+function pasqua(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mese = Math.floor((h + l - 7 * m + 114) / 31), giorno = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mese - 1, giorno, 12);
+}
+function festivo(d) {
+  const md = `${d.getMonth() + 1}-${d.getDate()}`;
+  if (['1-1', '1-6', '4-25', '5-1', '6-2', '8-15', '11-1', '12-8', '12-25', '12-26'].includes(md)) return true;
+  const p = pasqua(d.getFullYear()); p.setDate(p.getDate() + 1); // lunedì dell'Angelo
+  return p.getMonth() === d.getMonth() && p.getDate() === d.getDate();
+}
+const lavorativo = d => d.getDay() !== 0 && (SABATO_LAVORATIVO || d.getDay() !== 6) && !festivo(d);
+function scadenzaReg(iso) {
+  const d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); let n = 0;
+  while (n < REG_GIORNI) { d.setDate(d.getDate() + 1); if (lavorativo(d)) n++; }
+  return riepIso(d);
+}
+const DA_REGISTRARE = ['bozza', 'da_inviare', 'esportata'];
+// stato della scadenza di un movimento non ancora registrato sul SIAN
+function statoScad(iso, oggi = riepIso(new Date())) {
+  const s = scadenzaReg(iso), dom = new Date(oggi + 'T12:00:00'); dom.setDate(dom.getDate() + 1);
+  if (s < oggi) return { s, liv: 'scaduto', txt: 'scaduto il ' + avvIt(s) };
+  if (s === oggi) return { s, liv: 'oggi', txt: 'scade oggi' };
+  if (s === riepIso(dom)) return { s, liv: 'domani', txt: 'scade domani' };
+  return { s, liv: 'ok', txt: 'entro il ' + avvIt(s) };
+}
+function scadenzeOps(ops, oggi = riepIso(new Date())) {
+  return ops.filter(o => DA_REGISTRARE.includes(o.stato) && o.data).map(o => ({ op: o, ...statoScad(o.data, oggi) })).sort((a, b) => a.s.localeCompare(b.s));
+}
+// riassunto per avvisi automatici: { scaduti, oggi, domani }
+function riassScad(sc) { return { scaduti: sc.filter(x => x.liv === 'scaduto').length, oggi: sc.filter(x => x.liv === 'oggi').length, domani: sc.filter(x => x.liv === 'domani').length }; }
+// gli avvisi del SIAN più vecchi di 60 giorni (archivio importato) non contano come nuovi e non generano notifiche
+const AVV_SIAN_GIORNI = 60;
+const avvVecchio = a => a.fonte === 'sian' && a.data_fonte && (Date.now() - new Date(a.data_fonte + 'T12:00:00')) / 864e5 > AVV_SIAN_GIORNI;
+const avvNonLetti = (avv, letti) => { const L = new Set(letti.map(x => x.avviso_id || x)); return avv.filter(a => a.pubblicato !== false && !L.has(a.id) && !avvVecchio(a)); };
+
 </script>
 <script>
 {
@@ -286,15 +503,29 @@ const API = window.__MAPI__ || {
   reset: email => q(sb.auth.resetPasswordForEmail(email)),
   signOut: () => sb.auth.signOut(),
   me: uid => q(sb.from('profili').select('*').eq('id', uid).maybeSingle()),
-  aziende: () => q(sb.from('aziende').select('id,cuaa,ragione_sociale,biologico').order('ragione_sociale')),
-  stabilimenti: () => q(sb.from('stabilimenti').select('id,azienda_id,id_sian,denominazione,attivo').order('denominazione')),
-  soggetti: az => q(sb.from('soggetti').select('codice_sian,denominazione,stato_ditta').eq('azienda_id', az).order('denominazione')),
+  aziende: () => q(sb.from('aziende').select('id,cuaa,ragione_sociale,partita_iva,indirizzo,comune,provincia,cap,telefono,biologico').order('ragione_sociale')),
+  stabilimenti: () => q(sb.from('stabilimenti').select('id,azienda_id,id_sian,denominazione,indirizzo,comune,provincia,cap,attivo').order('denominazione')),
+  soggetti: az => q(sb.from('soggetti').select('codice_sian,denominazione,stato_ditta,cf_piva,indirizzo,comune,provincia,cap').eq('azienda_id', az).order('denominazione')),
   silos: st => q(sb.from('silos').select('codice,descrizione,capacita_kg,attivo').eq('stabilimento_id', st).order('codice')),
   lotti: st => q(sb.from('lotti').select('codice').eq('stabilimento_id', st)),
   ops: st => q(sb.from('operazioni').select('id,uid,numero,data,codice,campi,stato,origine,creato_da,creato_il').eq('stabilimento_id', st).order('creato_il', { ascending: false }).limit(300)),
   push: rows => q(sb.from('operazioni').upsert(rows, { onConflict: 'uid', ignoreDuplicates: true })),
   pushLotti: rows => q(sb.from('lotti').upsert(rows, { onConflict: 'stabilimento_id,codice', ignoreDuplicates: true })),
   delOp: id => q(sb.from('operazioni').delete().eq('id', id)),
+  assistente: async body => {
+    const { data, error } = await sb.functions.invoke('assistente', { body });
+    if (error) { let m = error.message; try { const j = await error.context.json(); m = j.messaggio || m; } catch (e) {} throw new Error(/Failed to (fetch|send)/i.test(m) ? 'Nessuna connessione' : m); }
+    if (!data || !data.ok) throw new Error((data && data.messaggio) || 'Lettura non riuscita');
+    return data;
+  },
+  avvisi: () => q(sb.from('avvisi').select('*').eq('pubblicato', true).order('creato_il', { ascending: false }).limit(60)),
+  letti: () => q(sb.from('avvisi_letti').select('avviso_id')),
+  leggi: id => q(sb.from('avvisi_letti').upsert({ avviso_id: id }, { onConflict: 'profilo_id,avviso_id', ignoreDuplicates: true })),
+  daopList: st => q(sb.from('daop').select('*').eq('stabilimento_id', st).order('creato_il', { ascending: false }).limit(100)),
+  daopIns: row => q(sb.from('daop').insert(row).select().single()),
+  daopUpd: (id, row) => q(sb.from('daop').update(row).eq('id', id).select().single()),
+  daopDel: id => q(sb.from('daop').delete().eq('id', id)),
+  riep: async (st, a, b) => { let out = []; for (let i = 0; ; i += 1000) { const r = await q(sb.from('operazioni').select('data,codice,campi,stato').eq('stabilimento_id', st).gte('data', a).lte('data', b).order('data').range(i, i + 999)); out = out.concat(r); if (r.length < 1000) return out; } },
 };
 function errMsg(e) {
   const m = String((e && (e.message || e.error_description)) || e), c = e && e.code;
@@ -328,18 +559,20 @@ async function refresh() {
   S.me = await API.me(s.user.id);
   if (!S.me || S.me.stato !== 'attivo') { save(); return true; }
   const [az, st] = await Promise.all([API.aziende(), API.stabilimenti()]);
-  S.stabs = st.filter(x => x.attivo !== false).map(x => { const a = az.find(y => y.id === x.azienda_id) || {}; return { id: x.id, azienda_id: x.azienda_id, id_sian: x.id_sian, denominazione: x.denominazione, azNome: a.ragione_sociale || '', cuaa: a.cuaa || '', bio: !!a.biologico }; });
+  S.stabs = st.filter(x => x.attivo !== false).map(x => { const a = az.find(y => y.id === x.azienda_id) || {}; return { id: x.id, azienda_id: x.azienda_id, id_sian: x.id_sian, denominazione: x.denominazione, azNome: a.ragione_sociale || '', cuaa: a.cuaa || '', bio: !!a.biologico, az: a, raw: x }; });
   if (!stabCorr() && S.stabs.length === 1) S.stabId = S.stabs[0].id;
   if (stabCorr()) {
     const stb = stabCorr();
     const [so, si, lo, ops] = await Promise.all([API.soggetti(stb.azienda_id), API.silos(stb.id), API.lotti(stb.id), API.ops(stb.id)]);
-    S.sogg = so.map(x => ({ cod: String(x.codice_sian), deno: x.denominazione, stato: x.stato_ditta || 'IT' }));
+    S.sogg = so.map(x => ({ cod: String(x.codice_sian), deno: x.denominazione, stato: x.stato_ditta || 'IT', row: x }));
     S.silos = si.filter(x => x.attivo !== false).map(x => ({ cod: x.codice, desc: x.descrizione || '' }));
     S.lotti = lo.map(x => x.codice);
     S.ops = ops;
     applyStab();
   }
+  try { const [av, le] = await Promise.all([API.avvisi(), API.letti()]); S.avv = av; S.letti = le.map(x => x.avviso_id); } catch (e) { S.avv = S.avv || []; S.letti = S.letti || []; }
   S.lastRefresh = new Date().toISOString(); online = true;
+  setTimeout(notificaNuovi, 0);
   save(); return true;
 }
 async function sync() {
@@ -348,7 +581,7 @@ async function sync() {
   syncing = true; header();
   try {
     if (S.lqueue.length) { await API.pushLotti(S.lqueue); S.lqueue = []; save(); }
-    const rows = S.queue.map(x => ({ stabilimento_id: x.stabilimento_id, uid: x.uid, data: x.data, codice: x.codice, campi: x.campi, origine: 'telefono', stato: 'da_inviare' }));
+    const rows = S.queue.map(x => ({ stabilimento_id: x.stabilimento_id, uid: x.uid, data: x.data, codice: x.codice, campi: x.campi, origine: x.origine || 'telefono', stato: 'da_inviare' }));
     await API.push(rows);
     const sent = new Set(rows.map(r => r.uid));
     S.queue = S.queue.filter(x => !sent.has(x.uid));
@@ -362,6 +595,8 @@ window.addEventListener('online', () => { online = true; sync(); });
 setInterval(() => { if (S.queue.length) sync(); }, 60000);
 /* ---------- icone ---------- */
 const I = {
+  camera: '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><path d="M6 15h9l3-5h12l3 5h9v24H6z"/><circle cx="24" cy="26" r="7.5"/></svg>',
+  mic: '<svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><rect x="17" y="5" width="14" height="24" rx="7"/><path d="M10 23a14 14 0 0 0 28 0M24 37v7M17 44h14"/></svg>',
   olive: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><ellipse cx="26" cy="38" rx="13" ry="17" transform="rotate(-25 26 38)" fill="rgba(255,255,255,.25)"/><path d="M34 22c6-10 16-12 24-10-4 8-12 13-24 10z" fill="rgba(255,255,255,.35)"/><path d="M33 23l-4 4"/></svg>',
   mill: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><circle cx="32" cy="32" r="20" fill="rgba(255,255,255,.2)"/><circle cx="32" cy="32" r="6"/><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13 13l6 6M45 45l6 6M13 51l6-6M45 19l6-6"/></svg>',
   truck: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"><rect x="4" y="18" width="34" height="24" rx="3" fill="rgba(255,255,255,.2)"/><path d="M38 26h12l8 9v7H38z"/><circle cx="16" cy="46" r="6" fill="#fff"/><circle cx="48" cy="46" r="6" fill="#fff"/></svg>',
@@ -376,7 +611,7 @@ const hist = [];
 function go(v) { hist.push(V); V = v; render(); window.scrollTo(0, 0); }
 function home() { hist.length = 0; V = { view: 'home' }; render(); window.scrollTo(0, 0); }
 function back() { if (hist.length) { V = hist.pop(); render(); return true; } return false; }
-window.androidBack = () => { if (!back() && window.AndroidBridge) AndroidBridge.exitApp(); };
+window.androidBack = () => { if (closeMenu()) return; if (!back() && window.AndroidBridge) AndroidBridge.exitApp(); };
 let msgT;
 function msg(t, kind = '') {
   document.querySelectorAll('.msg').forEach(m => m.remove());
@@ -391,6 +626,8 @@ const catName = c => (D.cat.find(x => String(x[0]) === String(c)) || [, ''])[1];
 
 /* ---------- procedure guidate ---------- */
 const CATS = [{ v: '2', l: 'Extra vergine' }, { v: '1', l: 'Vergine' }, { v: '3', l: 'In attesa di analisi' }, { v: '4', l: 'Lampante' }];
+// data del documento (AAAA-MM-GG) → gg/mm/aaaa, solo se non è nel futuro
+const itData = iso => iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso <= new Date().toISOString().slice(0, 10) ? iso.split('-').reverse().join('/') : '';
 const base = () => ({ 17: S.cfg.macro || '1', 35: S.cfg.bio ? 'X' : '', 43: annata() });
 const FLOWS = {
   arrivo: {
@@ -400,7 +637,7 @@ const FLOWS = {
       { type: 'num', key: 'kg', q: 'Quanti kg di olive?', unit: 'kg' },
       { type: 'text', key: 'doc', q: 'Numero del documento', hint: 'DDT o bolla di conferimento. Se non c\'è, tocca Salta.', optional: true, max: 10 },
       { type: 'confirm' }],
-    build: d => [{ ...base(), 7: d.sogg === 'PROPRIE' ? 'AP' : byStato(d.sogg, 'A1', 'A2', 'A3'), 8: d.sogg === 'PROPRIE' ? '' : d.sogg, 10: d.kg, 5: d.doc || '', 6: d.doc ? today() : '' }],
+    build: d => [{ ...base(), 7: d.sogg === 'PROPRIE' ? 'AP' : byStato(d.sogg, 'A1', 'A2', 'A3'), 8: d.sogg === 'PROPRIE' ? '' : d.sogg, 10: d.kg, 5: d.doc || '', 6: d.doc ? itData(d.dataDoc) || today() : '', 4: itData(d.dataDoc) }],
     sum: d => [['Da', d.sogg === 'PROPRIE' ? 'Olive proprie' : soggName(d.sogg)], ['Olive', fmt(d.kg) + ' kg'], ['Documento', d.doc || '—']],
   },
   molitura: {
@@ -427,7 +664,7 @@ const FLOWS = {
       { type: 'choice', key: 'cat', q: 'Che olio è?', options: CATS },
       { type: 'text', key: 'doc', q: 'Numero del documento', hint: 'DDT o fattura. Se non c\'è, tocca Salta.', optional: true, max: 10 },
       { type: 'confirm' }],
-    build: d => [{ ...base(), 7: byStato(d.sogg, 'S1', 'S2', 'S3'), 8: d.sogg, 12: d.silos, 15: d.cat, 24: d.kg, 5: d.doc || '', 6: d.doc ? today() : '' }],
+    build: d => [{ ...base(), 7: byStato(d.sogg, 'S1', 'S2', 'S3'), 8: d.sogg, 12: d.silos, 15: d.cat, 24: d.kg, 5: d.doc || '', 6: d.doc ? itData(d.dataDoc) || today() : '', 4: itData(d.dataDoc) }],
     sum: d => [['A', soggName(d.sogg)], ['Olio', fmt(d.kg) + ' kg'], ['Dal silos', d.silos], ['Tipo', catName(d.cat)], ['Documento', d.doc || '—']],
   },
   imbott: {
@@ -445,6 +682,27 @@ const FLOWS = {
     },
     sum: d => { const l = d.n * +d.fmt; return [['Dal silos', d.silos], ['Bottiglie', `${d.n} da ${fmt(d.fmt)} l`], ['Totale', fmt(l) + ' litri'], ['Olio sfuso usato', fmt(Math.round(l * 916) / 1000) + ' kg'], ['Lotto', d.lotto], ['Tipo', catName(d.cat)]]; },
   },
+  daop: {
+    hidden: true, title: 'Nuovo DAOP', saveLabel: 'PREPARA DAOP',
+    steps: [
+      { type: 'sogg', key: 'sogg', q: 'A chi va la merce?' },
+      { type: 'choice', key: 'cat', q: 'Che merce trasporti?', options: Object.entries(DAOP_CAT).map(([v, c]) => ({ v, l: c.l, s: c.u === 'l' ? 'in litri, con il lotto' : 'in kg' })) },
+      { type: 'choice', key: 'tipo', q: 'Che olio è?', options: CATS, when: d => d.cat === 'B' || d.cat === 'C' },
+      { type: 'num', key: 'q', q: 'Quanta merce trasporti?', unit: d => (DAOP_CAT[d.cat] || {}).u === 'l' ? 'litri' : 'kg' },
+      { type: 'text', key: 'lotto', q: 'Codice del lotto', hint: "Obbligatorio per l'olio confezionato.", max: 20, when: d => d.cat === 'C', def: () => S.lotti[S.lotti.length - 1] || '' },
+      { type: 'text', key: 'targa', q: 'Targa del veicolo', hint: 'Se non la sai, tocca Salta.', optional: true, max: 10 },
+      { type: 'text', key: 'ora', q: 'Ora di partenza', hint: 'Ore:minuti, es. 15:30. Sul SIAN non può essere già passata quando generi il DAOP.', max: 5, def: () => oraTra(15) },
+      { type: 'confirm' }],
+    sum: d => [['A', soggName(d.sogg)], ['Merce', (DAOP_CAT[d.cat] || {}).l + (d.tipo && d.cat !== 'A' && d.cat !== 'D' ? ' · ' + catName(d.tipo) : '')], ['Quantità', fmt(d.q) + ' ' + ((DAOP_CAT[d.cat] || {}).u === 'l' ? 'litri' : 'kg')], ...(d.cat === 'C' ? [['Lotto', d.lotto]] : []), ['Targa', String(d.targa || '').toUpperCase() || '—'], ['Partenza', d.ora]],
+    save: d => {
+      const { az, stab } = stabDati(), x = daopVuoto();
+      x.mittente = daopMittente(az, stab);
+      x.destinatario = daopSoggetto((S.sogg.find(s => String(s.cod) === String(d.sogg)) || {}).row);
+      x.trasporto = { causale: 'Vendita', targa: String(d.targa || '').toUpperCase(), ora: d.ora };
+      x.merci = [{ cat: d.cat, desc: d.cat === 'A' ? 'Olive da olio' : d.cat === 'D' ? 'Sansa vergine di olive' : catName(d.tipo) || 'Olio di oliva', q: d.q, lotto: d.cat === 'C' ? d.lotto : '', origine: (D.macro.find(mc => String(mc[0]) === String(S.cfg.macro || '1')) || [, ''])[1] }];
+      return nuovoDaop(x);
+    },
+  }
 };
 
 /* ---------- render ---------- */
@@ -454,12 +712,12 @@ function header() {
   const pend = S.queue.length;
   const pill = syncing ? '<span class="sync">invio…</span>' : pend ? `<span class="sync wait">${pend} da inviare</span>` : S.user && S.me && S.me.stato === 'attivo' ? '<span class="sync ok">✓ inviato</span>' : '';
   if (V.view === 'home') {
-    h.innerHTML = `<h1>${esc(S.cfg.deno || 'Registro Olio')}<small>${esc(S.cfg.azNome || '')}</small></h1>${pill}<button class="hbtn" id="hSet" aria-label="Impostazioni">${I.gear}</button>`;
-    $('#hSet').onclick = () => go({ view: 'settings' });
+    h.innerHTML = `<h1>${esc(S.cfg.deno || 'Registro Olio')}<small>${esc(S.cfg.azNome || '')}</small></h1>${pill}<button class="hbtn" id="hMenu" aria-label="Menu" aria-expanded="false">☰</button>`;
+    $('#hMenu').onclick = toggleMenu;
   } else if (['login', 'wait', 'choose'].includes(V.view)) {
     h.innerHTML = `<h1>Registro Olio<small>${V.view === 'choose' ? 'scegli lo stabilimento' : 'accesso'}</small></h1>`;
   } else {
-    const t = V.view === 'flow' ? FLOWS[V.flow].title : V.view === 'altro' || V.view === 'form' ? 'Altra operazione' : { list: 'Registrazioni', send: 'Invio', settings: 'Impostazioni', detail: 'Registrazione' }[V.view] || '';
+    const t = V.view === 'flow' ? FLOWS[V.flow].title : V.view === 'altro' || V.view === 'form' ? 'Altra operazione' : { list: 'Registrazioni', send: 'Invio', settings: 'Impostazioni', detail: 'Registrazione', riep: 'Riepiloghi', leggi: 'Foto documento', scrivi: 'Comando', ai: 'Assistente', avvisi: 'Avvisi', avviso: 'Avviso', daop: 'DAOP', daopShow: 'Scheda DAOP', daopEmit: 'DAOP emesso', daopEsito: 'Esito DAOP' }[V.view] || '';
     h.innerHTML = `<button class="hbtn" id="hBack" aria-label="Indietro">‹</button><h1>${esc(t)}</h1><button class="hbtn" id="hHome" aria-label="Home" style="font-size:20px">⌂</button>`;
     $('#hBack').onclick = () => { if (!back()) home(); };
     $('#hHome').onclick = home;
@@ -472,11 +730,28 @@ function bar(btns) {
   b.innerHTML = btns.map((x, i) => `<button class="big ${x.cls || ''}" data-i="${i}" ${x.dis ? 'disabled' : ''}>${esc(x.t)}</button>`).join('');
   b.querySelectorAll('button').forEach(el => el.onclick = () => btns[+el.dataset.i].fn());
 }
+function closeMenu() { const x = $('#menu'); if (x) { x.remove(); const b = $('#hMenu'); if (b) b.setAttribute('aria-expanded', 'false'); return true; } return false; }
+function toggleMenu() {
+  if (closeMenu()) return;
+  const el = document.createElement('div'); el.id = 'menu'; el.className = 'menu';
+  const pend = S.queue.length;
+  const nAv = avvNonLetti(S.avv || [], S.letti || []).length;
+  el.innerHTML = `<div class="mbox" role="menu">
+    <button role="menuitem" data-g="avvisi"><b>Avvisi${nAv ? ` · ${nAv} nuovi` : ''}</b><small>comunicazioni e scadenze del registro</small></button>
+    <button role="menuitem" data-g="riep"><b>Riepiloghi e conteggi</b><small>olive, olio, lotti per periodo</small></button>
+    <button role="menuitem" data-g="daop"><b>DAOP · documento di trasporto</b><small>prepara e copia sul portale SIAN</small></button>
+    <button role="menuitem" data-g="list"><b>Registrazioni</b><small>elenco dei movimenti</small></button>
+    <button role="menuitem" data-g="send"><b>Invio${pend ? ` · ${pend} da inviare` : ''}</b><small>stato della connessione</small></button>
+    <button role="menuitem" data-g="settings"><b>Impostazioni</b><small>account, stabilimento, valori proposti</small></button></div>`;
+  el.onclick = e => { const b = e.target.closest('[data-g]'); closeMenu(); if (b) go({ view: b.dataset.g }); };
+  document.body.append(el); $('#hMenu').setAttribute('aria-expanded', 'true');
+}
 function render() {
+  closeMenu();
   if (!S.user && V.view !== 'login') V = { view: 'login', mode: V.mode || 'login' };
   header();
   const m = $('#mn');
-  const views = { home: vHome, flow: vFlow, list: vList, detail: vDetail, send: vSend, settings: vSettings, altro: vAltro, form: vForm, login: vLogin, wait: vWait, choose: vChoose };
+  const views = { home: vHome, flow: vFlow, list: vList, detail: vDetail, send: vSend, settings: vSettings, altro: vAltro, form: vForm, login: vLogin, wait: vWait, choose: vChoose, riep: vRiep, leggi: vLeggi, scrivi: vScrivi, ai: vAI, avvisi: vAvvisi, avviso: vAvviso, daop: vDaop, daopShow: vDaopShow, daopEmit: vDaopEmit, daopEsito: vDaopEsito };
   (views[V.view] || vHome)(m);
 }
 
@@ -487,12 +762,19 @@ function vHome(m) {
   const oggi = new Date().toISOString().slice(0, 10);
   const nOggi = S.ops.filter(o => o.data === oggi).length + S.queue.filter(o => o.data === oggi && o.stabilimento_id === S.stabId).length;
   m.innerHTML = (S.syncErr ? `<div class="warn">${esc(S.syncErr)}. Le registrazioni restano sul telefono e partono appena possibile.</div>` : '') +
+    bannerAvvisi() +
     (!canWrite ? `<div class="warn">Il tuo account è in sola lettura: puoi consultare ma non registrare.</div>` : '') +
-    `<div class="tiles">` + Object.entries(FLOWS).map(([k, f]) => `<button class="tile ${f.cls}" data-f="${k}" ${canWrite ? '' : 'disabled'}>${f.icon}<span>${f.title}<small>${{ arrivo: 'olive conferite o acquistate', molitura: 'olive molite e olio prodotto', uscita: 'vendita di olio sfuso', imbott: 'confezionamento in bottiglie' }[k]}</small></span></button>`).join('') +
+    `<div class="tiles">` + Object.entries(FLOWS).filter(([, f]) => !f.hidden).map(([k, f]) => `<button class="tile ${f.cls}" data-f="${k}" ${canWrite ? '' : 'disabled'}>${f.icon}<span>${f.title}<small>${{ arrivo: 'olive conferite o acquistate', molitura: 'olive molite e olio prodotto', uscita: 'vendita di olio sfuso', imbott: 'confezionamento in bottiglie' }[k]}</small></span></button>`).join('') +
     `<button class="tile t5" id="other" ${canWrite ? '' : 'disabled'}>${I.plus}<span>Altra operazione<small>tutti i codici SIAN</small></span></button></div>
-    <div class="row2"><button class="sq" id="goList"><b>${nOggi}</b>Registrazioni di oggi</button><button class="sq" id="goSend"><b>${S.queue.length}</b>Da inviare</button></div>`;
+    <div class="row2 aiRow"><button class="sq ai" id="goFoto" ${canWrite ? '' : 'disabled'}>${I.camera}Foto documento</button><button class="sq ai" id="goVoce" ${canWrite ? '' : 'disabled'}>${I.mic}Parla</button></div>
+    <div class="row2"><button class="sq" id="goList"><b>${nOggi}</b>Registrazioni di oggi</button><button class="sq" id="goSend"><b>${S.queue.length}</b>Da inviare</button></div>
+    <button class="sq avsq" id="goAvv"><b>${avvNonLetti(S.avv || [], S.letti || []).length || '✓'}</b>${avvNonLetti(S.avv || [], S.letti || []).length ? 'Avvisi nuovi' : 'Avvisi: tutti letti'}</button>`;
   m.querySelectorAll('[data-f]').forEach(b => b.onclick = () => startFlow(b.dataset.f));
   $('#other').onclick = () => go({ view: 'altro' });
+  if ($('#avB')) $('#avB').onclick = () => go({ view: 'avvisi' });
+  $('#goAvv').onclick = () => go({ view: 'avvisi' });
+  $('#goFoto').onclick = () => go({ view: 'leggi' });
+  $('#goVoce').onclick = () => ascolta();
   $('#goList').onclick = () => go({ view: 'list' });
   $('#goSend').onclick = () => go({ view: 'send' });
   bar(null);
@@ -501,12 +783,12 @@ function startFlow(k) { const f = FLOWS[k]; go({ view: 'flow', flow: k, step: 0,
 function vFlow(m) {
   const f = FLOWS[V.flow], st = f.steps[V.step], d = V.d;
   const dots = `<div class="steps">${f.steps.map((_, i) => `<i class="${i <= V.step ? 'on' : ''}"></i>`).join('')}</div>`;
-  const next = () => { if (V.step < f.steps.length - 1) { hist.push({ ...V, d: { ...d } }); V = { ...V, step: V.step + 1, buf: '' }; render(); window.scrollTo(0, 0); } };
+  const next = () => { let j = V.step + 1; while (j < f.steps.length && f.steps[j].when && !f.steps[j].when(d)) j++; if (j < f.steps.length) { hist.push({ ...V, d: { ...d } }); V = { ...V, step: j, buf: '' }; render(); window.scrollTo(0, 0); } };
   const prev = () => { if (!back()) home(); };
   if (st.type === 'num') {
     if (V.buf === '' && d[st.key] != null) V.buf = String(d[st.key]).replace('.', ',');
     m.innerHTML = dots + `<p class="q">${esc(st.q)}</p><div class="display" id="disp"></div><div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', st.int ? '' : ',', '0', '⌫'].map(k => k ? `<button class="${k === '⌫' || k === ',' ? 'fn' : ''}" data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>`;
-    const show = () => { $('#disp').innerHTML = `${esc(V.buf || '0')}<small>${esc(st.unit)}</small>`; };
+    const show = () => { $('#disp').innerHTML = `${esc(V.buf || '0')}<small>${esc(typeof st.unit === 'function' ? st.unit(d) : st.unit)}</small>`; };
     show();
     m.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
       const k = b.dataset.k;
@@ -544,10 +826,10 @@ function vFlow(m) {
     tx.onkeydown = e => { if (e.key === 'Enter') ok(); };
     bar(st.optional ? [{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Salta', cls: 'sec', fn: () => { d[st.key] = ''; next(); } }, { t: 'Avanti', fn: ok }] : [{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'Avanti', fn: ok }]);
   } else if (st.type === 'confirm') {
-    m.innerHTML = dots + `<p class="q">Controlla e salva</p><div class="sum">${f.sum(d).map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}<div><span>Data</span><b>${today()}</b></div></div>` +
+    m.innerHTML = dots + `<p class="q">Controlla e salva</p><div class="sum">${f.sum(d).map(([a, b]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}<div><span>Data</span><b>${itData(d.dataDoc) || today()}</b></div></div>` +
       (st.toggles || []).map(([k, l]) => `<label class="tog"><input type="checkbox" data-t="${k}" ${d[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('');
     m.querySelectorAll('[data-t]').forEach(c => c.onchange = () => { d[c.dataset.t] = c.checked; });
-    bar([{ t: 'Indietro', cls: 'sec', fn: prev }, { t: 'SALVA', fn: () => saveOps(f.build(d)) }]);
+    bar([{ t: 'Indietro', cls: 'sec', fn: prev }, { t: f.saveLabel || 'SALVA', fn: () => f.save ? f.save(d) : saveOps(f.build(d)) }]);
   }
 }
 /* ---------- altra operazione ---------- */
@@ -588,10 +870,13 @@ function saveOps(list) {
     for (const [k, v] of Object.entries(raw)) { const nv = normField(+k, v); if (nv !== '') f[k] = nv; }
     f[4] = f[4] || today(); f[49] = 'I';
     const codice = f[7]; delete f[3];
-    S.queue.push({ uid: newUid(), stabilimento_id: st.id, data: toIso(f[4]), codice, campi: f, created: new Date().toISOString(), creato_da: S.user.id });
+    S.queue.push({ uid: newUid(), stabilimento_id: st.id, data: toIso(f[4]), codice, campi: f, created: new Date().toISOString(), creato_da: S.user.id, ...(V.ai != null && S.ai ? { origine: S.ai.tipo === 'documento' ? 'foto' : 'voce' } : {}) });
     if (f[28] && f[25] && !S.lotti.includes(f[28])) { S.lotti.push(f[28]); S.lqueue.push({ stabilimento_id: st.id, codice: f[28], categoria: +(f[16] || f[15]) || null, formato_l: +f[46] || null, giacenza_iniziale_l: 0 }); }
   }
-  save(); home();
+  const daAI = V.view === 'flow' && V.ai != null && S.ai ? V.ai : null;
+  save();
+  if (daAI != null) { S.ai.fatti = [...new Set([...(S.ai.fatti || []), daAI])]; while (hist.length && hist[hist.length - 1].view !== 'ai') hist.pop(); V = hist.pop() || { view: 'ai' }; render(); window.scrollTo(0, 0); }
+  else home();
   msg('Salvato ✓', 'ok');
   sync();
 }
@@ -627,14 +912,16 @@ function vDetail(m) {
   const mine = o.local || (o.creato_da === S.user.id && o.stato === 'da_inviare');
   m.innerHTML = `<div class="sum">${o.numero ? `<div><span>Numero operazione</span><b>${esc(o.numero)}</b></div>` : ''}${rows}</div>` + (iss.filter(i => ![1, 2].includes(i.n)).length ? `<div class="warn"><b>Da verificare:</b><br>${iss.filter(i => ![1, 2].includes(i.n)).map(i => '• ' + esc(i.msg)).join('<br>')}</div>` : '') +
     (!mine ? `<p class="hint" style="margin-top:12px">${o.local ? '' : 'Per correggerla rivolgiti a chi gestisce il registro sul PC.'}</p>` : '');
-  bar(mine ? [{
+  const canW = S.me && ['admin', 'operatore', 'frantoiano'].includes(S.me.ruolo);
+  const btns = [...(mine ? [{
     t: V.sure ? 'Tocca ancora per eliminare' : 'Elimina', cls: 'red', fn: async () => {
       if (!V.sure) { V.sure = true; render(); return; }
       if (o.local) { S.queue = S.queue.filter(x => x.uid !== o.uid); save(); }
       else { try { await API.delOp(o.id); S.ops = S.ops.filter(x => x.id !== o.id); save(); } catch (e) { return msg(errMsg(e), 'err'); } }
       back(); msg('Eliminata', 'ok');
     }
-  }] : null);
+  }] : []), ...(canW && daopMerceDaMov(o) ? [{ t: 'Prepara DAOP', fn: () => { const { az, stab } = stabDati(); const x = daopDaMov(o, az, stab, S.sogg.map(s => s.row).filter(Boolean)); x.trasporto.ora = oraTra(15); nuovoDaop(x); } }] : [])];
+  bar(btns.length ? btns : null);
 }
 
 /* ---------- invio ---------- */
@@ -646,6 +933,275 @@ function vSend(m) {
     ${S.syncErr ? `<div class="warn">Ultimo tentativo: ${esc(S.syncErr)}</div>` : ''}
     <div class="sum"><div><span>Ultimo invio</span><b>${t(S.lastSync)}</b></div><div><span>Dati aggiornati</span><b>${t(S.lastRefresh)}</b></div></div>`;
   bar([{ t: n ? 'Invia adesso' : 'Aggiorna dati', fn: async () => { if (n) await sync(); else { try { await refresh(); S.syncErr = ''; msg('Dati aggiornati ✓', 'ok'); } catch (e) { msg(errMsg(e), 'err'); } } render(); } }]);
+}
+
+/* ---------- riepiloghi e conteggi ---------- */
+function vRiep(m) {
+  const per = V.per || 'mese', P = riepPeriodo(per), st = stabCorr();
+  m.innerHTML = `<div class="chips">${RIEP_PER.map(([k, l]) => `<button class="chip ${k === per ? 'on' : ''}" data-p="${k}">${l}</button>`).join('')}</div>
+    <p class="hint" style="margin:6px 0 0">${esc(st ? st.denominazione : '')} · ${esc(P.label)}${per === 'oggi' ? '' : ` · dal ${P.from.split('-').reverse().join('/')}`}</p><div id="rB"><div class="empty">Calcolo in corso…</div></div>`;
+  m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { V.per = b.dataset.p; V.res = null; render(); });
+  bar(null);
+  const show = (ops, parziale) => {
+    const el = $('#rB'); if (!el || V.view !== 'riep') return;
+    const R = riepCalc(ops), t = R.t;
+    if (!t.mov) { el.innerHTML = `<div class="empty">Nessun movimento in questo periodo.</div>`; return; }
+    const voci = RIEP_VOCI.filter(([k]) => k === 'resa' ? t.resa != null : t[k]);
+    el.innerHTML = (parziale ? `<div class="warn">Senza rete: conteggio sugli ultimi movimenti presenti sul telefono.</div>` : '') +
+      `<div class="kgrid">${voci.map(([k, l, u]) => `<div class="kc"><b>${riepFmt(t[k], u)}</b><span>${l}</span></div>`).join('')}<div class="kc"><b>${t.mov}</b><span>Movimenti</span></div></div>` +
+      `<p class="sec-t">Per tipo di movimento</p><div class="sum">${R.tipo.map(r => `<div><span><b class="cod">${esc(r.codice)}</b> ${esc((OPS[r.codice] || {}).d || '')}<small>${esc(riepQtxt(r.q))}</small></span><b>${r.n}</b></div>`).join('')}</div>` +
+      (R.forn.length ? `<p class="sec-t">Olive per fornitore</p><div class="sum">${R.forn.map(s => `<div><span>${esc(soggName(s.cod) || 'Senza fornitore')}<small>${s.n} ${s.n === 1 ? 'conferimento' : 'conferimenti'}</small></span><b>${riepFmt(s.kg, 'kg')}</b></div>`).join('')}</div>` : '');
+  };
+  const local = S.queue.filter(x => x.stabilimento_id === S.stabId && x.data >= P.from && x.data <= P.to);
+  if (V.res && V.res.per === per) return show([...V.res.ops, ...local], V.res.parz);
+  const key = per;
+  API.riep(S.stabId, P.from, P.to).then(ops => { V.res = { per: key, ops, parz: false }; if (V.per === key || (!V.per && key === 'mese')) show([...ops, ...local], false); })
+    .catch(() => { const ops = S.ops.filter(o => o.data >= P.from && o.data <= P.to); V.res = { per: key, ops, parz: true }; show([...ops, ...local], true); });
+}
+
+/* ---------- assistente: foto di documenti e comandi a voce ---------- */
+const FL_NOMI = { arrivo: 'Arrivo olive', molitura: 'Molitura', uscita: 'Uscita olio', imbott: 'Imbottigliamento' };
+function b64File(file) { return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => ko(new Error('File non leggibile')); r.readAsDataURL(file); }); }
+async function preparaFile(file) {
+  if (file.type === 'application/pdf') { if (file.size > 5e6) throw new Error('PDF troppo grande (massimo 5 MB)'); return { mime: 'application/pdf', data: await b64File(file) }; }
+  if (!/^image\//.test(file.type)) throw new Error('Usa una foto o un PDF');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Foto non leggibile')); i.src = url; });
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return { mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+  } finally { URL.revokeObjectURL(url); }
+}
+function vLeggi(m) {
+  m.innerHTML = `<p class="q">Leggi un documento</p><p class="hint">DDT, bolla di conferimento, fattura o scontrino della pesa. Inquadra tutto il foglio, dritto e ben illuminato.</p>
+    <button class="big gold" id="fScatta" style="width:100%;margin-bottom:14px">${I.camera} Scatta una foto</button>
+    <button class="big sec" id="fScegli" style="width:100%">Scegli una foto o un PDF</button>
+    <input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fFile" accept="image/*,application/pdf" hidden>
+    <p class="hint" style="margin-top:18px">Il documento viene letto dall'assistente: poi controlli ogni dato prima di salvare.</p>`;
+  $('#fScatta').onclick = () => $('#fCam').click(); $('#fScegli').onclick = () => $('#fFile').click();
+  const usa = async e => { const f = e.target.files[0]; if (!f) return; try { const file = await preparaFile(f); aiAvvia({ tipo: 'documento', file }); } catch (x) { msg(x.message, 'err'); } };
+  $('#fCam').onchange = usa; $('#fFile').onchange = usa;
+  bar(null);
+}
+function ascolta() {
+  if (window.AndroidBridge && AndroidBridge.ascolta) {
+    window.onVoce = t => { if (t && t.trim()) aiAvvia({ tipo: 'voce', testo: t.trim() }); else msg('Non ho sentito: riprova', 'err'); };
+    const r = AndroidBridge.ascolta('Dimmi il movimento');
+    if (r === 'ok') return;
+    msg(r, 'err');
+  }
+  go({ view: 'scrivi' });
+}
+function vScrivi(m) {
+  m.innerHTML = `<p class="q">Descrivi il movimento</p><p class="hint">Per esempio: «arrivate 42 quintali di olive da Le Querce, bolla 118» oppure «molite 4000 chili, fatto 560 chili di olio nel silos S01».</p>
+    <textarea class="inp" id="cmd" rows="4" maxlength="500" style="min-height:120px"></textarea>`;
+  setTimeout(() => $('#cmd').focus(), 50);
+  bar([{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }, { t: 'Invia', fn: () => { const t = $('#cmd').value.trim(); if (!t) return msg('Scrivi il movimento', 'err'); aiAvvia({ tipo: 'testo', testo: t }); } }]);
+}
+let aiInCorso = false;
+async function aiAvvia(body) {
+  if (!navigator.onLine) return msg("L'assistente funziona solo con la connessione", 'err');
+  S.ai = { tipo: body.tipo, testo: body.testo || '', attesa: true, ris: null, err: null, fatti: [] };
+  aiInCorso = true;
+  if (V.view === 'leggi' || V.view === 'scrivi') V = { view: 'ai' }; else go({ view: 'ai' });
+  render();
+  try { const r = await API.assistente({ ...body, stabilimento_id: S.stabId }); S.ai.ris = r.risultato; }
+  catch (e) { S.ai.err = e.message; }
+  aiInCorso = false; S.ai.attesa = false; if (V.view === 'ai') render();
+}
+// proposta dell'assistente → dati del flusso del telefono
+function aiD(x) {
+  const opz = k => (FLOWS[k].steps.find(s => s.key === 'cat') || {}).options || [];
+  const cat = k => x.categoria && opz(k).some(o => o.v === x.categoria) ? x.categoria : undefined;
+  const sogg = x.fornitore_cliente && (x.fornitore_cliente !== 'PROPRIE' || x.flusso === 'arrivo') ? x.fornitore_cliente : undefined;
+  const silos = x.silos && S.silos.some(s => s.cod === x.silos) ? x.silos : undefined;
+  const doc = { doc: x.numero_documento || '', dataDoc: x.data_documento || undefined };
+  if (x.flusso === 'arrivo') return { sogg, kg: x.kg || undefined, ...doc };
+  if (x.flusso === 'molitura') return { olive: x.olive_kg || undefined, olio: x.olio_kg || undefined, silos, cat: cat('molitura') };
+  if (x.flusso === 'uscita') return { sogg, kg: x.kg || undefined, silos, cat: cat('uscita'), ...doc };
+  return { silos, fmt: x.bottiglia_litri || undefined, n: x.bottiglie || undefined, lotto: x.lotto || undefined, cat: cat('imbott') };
+}
+function aiRighe(x) {
+  const nome = x.fornitore_cliente === 'PROPRIE' ? 'Olive proprie' : x.fornitore_cliente ? soggName(x.fornitore_cliente) : x.nome_letto ? `${x.nome_letto} (da scegliere)` : '—';
+  const r = [];
+  if (x.flusso === 'arrivo' || x.flusso === 'uscita') r.push([x.flusso === 'arrivo' ? 'Da' : 'A', nome], [x.flusso === 'arrivo' ? 'Olive' : 'Olio', x.kg ? fmt(x.kg) + ' kg' : '—']);
+  if (x.flusso === 'molitura') r.push(['Olive molite', x.olive_kg ? fmt(x.olive_kg) + ' kg' : '—'], ['Olio ottenuto', x.olio_kg ? fmt(x.olio_kg) + ' kg' : '—']);
+  if (x.flusso === 'imbott') r.push(['Bottiglie', x.bottiglie ? `${x.bottiglie}${x.bottiglia_litri ? ' da ' + fmt(x.bottiglia_litri) + ' l' : ''}` : '—'], ['Lotto', x.lotto || '—']);
+  if (x.silos) r.push(['Silos', x.silos]);
+  if (x.categoria) r.push(['Olio', catName(x.categoria)]);
+  if (x.numero_documento) r.push(['Documento', x.numero_documento + (x.data_documento ? ' del ' + x.data_documento.split('-').reverse().join('/') : '')]);
+  return r;
+}
+function aiApri(i) {
+  const x = S.ai.ris.movimenti[i], k = x.flusso, f = FLOWS[k];
+  const d = { ...(f.init ? f.init() : {}), ...Object.fromEntries(Object.entries(aiD(x)).filter(([, v]) => v !== undefined)) };
+  hist.push({ ...V });
+  // si salta ai primi dati da completare; con «Indietro» si correggono anche quelli letti
+  let step = 0;
+  const pieno = st => (d[st.key] != null && d[st.key] !== '') || (st.optional && st.type === 'text');
+  while (step < f.steps.length - 1) {
+    const st = f.steps[step];
+    if (st.when && !st.when(d)) { step++; continue; }
+    if (!pieno(st)) break;
+    hist.push({ view: 'flow', flow: k, step, d: { ...d }, buf: '', ai: i }); step++;
+  }
+  V = { view: 'flow', flow: k, step, d, buf: '', ai: i }; render(); window.scrollTo(0, 0);
+}
+function vAI(m) {
+  const a = S.ai;
+  if (!a) { home(); return; }
+  const testa = a.tipo === 'documento' ? '' : `<div class="sum" style="margin-bottom:12px"><div><span>Hai detto</span><b style="white-space:normal;text-align:right">«${esc(a.testo)}»</b></div></div>`;
+  if (a.attesa && !aiInCorso) { a.attesa = false; a.err = 'La lettura si è interrotta: riprova'; }
+  if (a.attesa) { m.innerHTML = testa + `<div class="attesa"><div class="spin"></div><p class="q" style="text-align:center">${a.tipo === 'documento' ? 'Sto leggendo il documento…' : 'Sto capendo il movimento…'}</p><p class="hint" style="text-align:center">Ci vogliono pochi secondi.</p></div>`; bar(null); return; }
+  if (a.err) { m.innerHTML = testa + `<div class="warn"><b>Non è stato possibile leggere.</b><br>${esc(a.err)}</div>`; bar([{ t: 'Indietro', cls: 'sec', fn: home }, { t: 'Riprova', fn: () => a.tipo === 'documento' ? go({ view: 'leggi' }) : ascolta() }]); return; }
+  const r = a.ris, fatti = new Set(a.fatti || []);
+  m.innerHTML = testa + `<p class="q" style="margin-top:0">${esc(r.riassunto || 'Ecco cosa ho trovato')}</p>` +
+    (r.dubbi && r.dubbi.length ? `<div class="warn"><b>Da controllare:</b><br>${r.dubbi.map(esc).join('<br>')}</div>` : '') +
+    (r.movimenti.length ? r.movimenti.map((x, i) => `<div class="aicard ${fatti.has(i) ? 'fatto' : ''}"><p class="sec-t" style="margin:0 0 8px">${i + 1}. ${FL_NOMI[x.flusso]}${fatti.has(i) ? ' · salvato ✓' : ''}</p><div class="sum">${aiRighe(x).map(([p, v]) => `<div><span>${esc(p)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+      ${fatti.has(i) ? '' : `<button class="big gold" data-ai="${i}" style="width:100%;margin-top:12px">Controlla e salva</button>`}</div>`).join('')
+      : `<div class="warn">Non ho trovato movimenti di olive o olio. Puoi riprovare con una foto più nitida o registrare a mano.</div>`) +
+    `<p class="hint">Ogni movimento si apre nei soliti passaggi già compilati: controlla i dati e premi Salva. Niente viene registrato senza la tua conferma.</p>`;
+  m.querySelectorAll('[data-ai]').forEach(b => b.onclick = () => aiApri(+b.dataset.ai));
+  const tutti = r.movimenti.length && r.movimenti.every((_, i) => fatti.has(i));
+  bar([{ t: tutti ? 'Fine' : 'Chiudi', cls: tutti ? '' : 'sec', fn: () => { S.ai = null; home(); } }]);
+}
+
+/* ---------- avvisi e scadenze ---------- */
+const puoRegistrare = () => S.me && ['admin', 'operatore'].includes(S.me.ruolo);
+function scadStab() {
+  const loc = S.queue.filter(x => x.stabilimento_id === S.stabId).map(x => ({ ...x, stato: 'da_inviare' }));
+  return scadenzeOps([...loc, ...S.ops]);
+}
+function bannerAvvisi() {
+  const nuovi = avvNonLetti(S.avv || [], S.letti || []), r = riassScad(scadStab()), urg = nuovi.filter(a => a.livello !== 'info').length;
+  const righe = [nuovi.length ? `<b>${nuovi.length === 1 ? '1 avviso nuovo' : nuovi.length + ' avvisi nuovi'}</b>${urg ? ` · ${urg} ${urg === 1 ? 'importante' : 'importanti'}` : ''}` : '',
+    r.scaduti || r.oggi ? `Registro SIAN: ${[r.scaduti ? `<b>${r.scaduti}</b> ${r.scaduti === 1 ? 'movimento' : 'movimenti'} con termine scaduto` : '', r.oggi ? `<b>${r.oggi}</b> da registrare entro oggi` : ''].filter(Boolean).join(', ')}` : ''].filter(Boolean);
+  return righe.length ? `<button class="avb ${urg || r.scaduti ? 'urg' : ''}" id="avB">${righe.join('<br>')}<small>Tocca per leggere</small></button>` : '';
+}
+function notificaNuovi() {
+  if (!window.AndroidBridge || !AndroidBridge.notifica || !S.user) return;
+  const prima = !S.notif; S.notif = S.notif || [];
+  const nuovi = avvNonLetti(S.avv || [], S.letti || []).filter(a => !S.notif.includes(a.id));
+  const da = prima ? nuovi.filter(a => a.livello !== 'info') : nuovi;
+  da.slice(0, 3).forEach(a => { try { AndroidBridge.notifica(a.id, (a.livello === 'urgente' ? '⚠ ' : '') + a.titolo, a.testo || 'Apri Registro Olio per leggere l\'avviso'); } catch (e) {} });
+  if (da.length > 3) try { AndroidBridge.notifica('altri', 'Registro Olio', `Altri ${da.length - 3} avvisi nuovi`); } catch (e) {}
+  S.notif.push(...nuovi.map(a => a.id));
+  const oggi = riepIso(new Date()), r = riassScad(scadStab());
+  if (puoRegistrare() && (r.scaduti || r.oggi) && S.notScad !== oggi) {
+    try { AndroidBridge.notifica('scad-' + oggi, 'Registro SIAN: movimenti in scadenza', `${stabCorr() ? stabCorr().denominazione + ': ' : ''}${r.oggi ? r.oggi + ' da registrare entro oggi' : ''}${r.oggi && r.scaduti ? ', ' : ''}${r.scaduti ? r.scaduti + ' con termine scaduto' : ''}.`); } catch (e) {}
+    S.notScad = oggi;
+  }
+  save();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S && S.user) refresh().then(() => { if (['home', 'avvisi'].includes(V.view)) render(); }).catch(() => {}); });
+// controllo degli avvisi nuovi ogni 2 minuti mentre l'app è aperta
+async function aggiornaAvvisi() {
+  if (!S || !S.user || !S.me || S.me.stato !== 'attivo' || document.visibilityState !== 'visible') return false;
+  try {
+    const [av, le] = await Promise.all([API.avvisi(), API.letti()]);
+    const prima = (S.avv || []).map(a => a.id + a.titolo).join();
+    S.avv = av; S.letti = le.map(x => x.avviso_id); save(); notificaNuovi();
+    if (av.map(a => a.id + a.titolo).join() !== prima && ['home', 'avvisi'].includes(V.view)) render();
+    return true;
+  } catch (e) { return false; }
+}
+setInterval(aggiornaAvvisi, 120000);
+async function segnaLetto(id) { if ((S.letti || []).includes(id)) return; S.letti = [...(S.letti || []), id]; save(); try { await API.leggi(id); } catch (e) {} }
+const AVV_ST = { info: 'p', importante: 'w', urgente: 'e' };
+function vAvvisi(m) {
+  const sc = scadStab(), r = riassScad(sc), L = new Set(S.letti || []), av = S.avv || [];
+  const urg = sc.filter(x => x.liv !== 'ok');
+  m.innerHTML = (sc.length ? `<p class="sec-t" style="margin-top:4px">Registrazione sul SIAN</p><div class="${r.scaduti || r.oggi ? 'warn' : 'okbox'}">${sc.length} ${sc.length === 1 ? 'movimento non ancora registrato' : 'movimenti non ancora registrati'} sul SIAN.${r.scaduti ? `<br><b>${r.scaduti}</b> con termine scaduto.` : ''}${r.oggi ? `<br><b>${r.oggi}</b> da registrare entro oggi.` : ''}${r.domani ? `<br>${r.domani} entro domani.` : ''}</div>` +
+      (urg.length ? `<div class="list">${urg.slice(0, 8).map(x => `<button class="op" data-u="${esc(x.op.uid || x.op.id)}"><span class="c">${esc(x.op.codice)}</span><span class="d"><b>${esc((OPS[x.op.codice] || {}).d || x.op.codice)}</b><small>${x.op.numero ? 'n. ' + esc(x.op.numero) + ' · ' : ''}del ${avvIt(x.op.data)}</small></span><span class="st ${x.liv === 'domani' ? 'p' : 'e'}">${x.txt}</span></button>`).join('')}</div>` : '') +
+      `<p class="hint">Termine: ${REG_GIORNI} giorni lavorativi dalla data dell'operazione. La registrazione sul SIAN la fa chi gestisce il registro.</p>` : '') +
+    `<p class="sec-t">Avvisi</p>` + (av.length ? av.map(a => `<button class="op avc ${a.livello}" data-a="${a.id}" style="margin-bottom:10px"><span class="d"><b>${L.has(a.id) || avvVecchio(a) ? '' : '● '}${esc(a.titolo)}</b><small>${avvIt(a.creato_il)}${a.scadenza ? ' · scadenza ' + avvIt(a.scadenza) : ''}</small></span><span class="st ${AVV_ST[a.livello]}">${AVV_LIV[a.livello]}</span></button>`).join('') : `<div class="empty">Nessun avviso.</div>`);
+  m.querySelectorAll('[data-a]').forEach(b => b.onclick = () => go({ view: 'avviso', id: b.dataset.a }));
+  m.querySelectorAll('[data-u]').forEach(b => b.onclick = () => go({ view: 'detail', uid: b.dataset.u }));
+  bar([{ t: 'Aggiorna', cls: 'sec', fn: async () => { msg((await aggiornaAvvisi()) ? 'Avvisi aggiornati ✓' : 'Nessuna connessione', 'ok'); render(); } },
+    ...(avvNonLetti(av, S.letti || []).length ? [{ t: 'Tutti letti', cls: 'sec', fn: async () => { for (const a of avvNonLetti(av, S.letti || [])) await segnaLetto(a.id); render(); } }] : [])]);
+}
+function vAvviso(m) {
+  const a = (S.avv || []).find(x => x.id === V.id); if (!a) { if (!back()) home(); return; }
+  segnaLetto(a.id);
+  m.innerHTML = `<div class="avd ${a.livello}"><span class="st ${AVV_ST[a.livello]}">${AVV_LIV[a.livello]}</span><h2>${esc(a.titolo)}</h2><p class="hint">${a.fonte === 'sian' ? 'Avviso del portale SIAN del ' + avvIt(a.data_fonte) : avvIt(a.creato_il)}${a.scadenza ? ' · <b>scadenza ' + avvIt(a.scadenza) + '</b>' : ''}</p>${a.testo ? `<p class="avt">${esc(a.testo)}</p>` : ''}</div>` +
+    (a.allegati && a.allegati.length ? `<p class="sec-t">Documenti</p><div class="list">${a.allegati.map((d, i) => `<button class="pick" data-doc="${i}">📄 ${esc(d.t)}</button>`).join('')}</div><p class="hint">I documenti del SIAN si aprono nel browser dopo l'accesso con SPID.</p>` : '');
+  m.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => apriUrl(a.allegati[+b.dataset.doc].u));
+  bar(a.link && !(a.allegati && a.allegati.length) ? [{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }, { t: 'Apri il collegamento', fn: () => apriUrl(a.link) }] : [{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }]);
+}
+
+/* ---------- DAOP ---------- */
+const stabDati = () => { const st = stabCorr() || {}; return { az: st.az || { ragione_sociale: st.azNome, cuaa: st.cuaa }, stab: st.raw || {} }; };
+const oraTra = min => { const d = new Date(Date.now() + min * 60000); d.setSeconds(0); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+function copia(v) {
+  let ok = false;
+  try { if (window.AndroidBridge && AndroidBridge.copy) ok = AndroidBridge.copy(v) === 'ok'; } catch (e) {}
+  if (!ok) { const t = document.createElement('textarea'); t.value = v; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); }
+  msg(ok ? 'Copiato ✓' : 'Copia non riuscita: tieni premuto sul testo per copiarlo', ok ? 'ok' : 'err');
+}
+function apriUrl(u) { if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(u); else window.open(u, '_blank', 'noopener'); }
+const apriSian = () => apriUrl(DAOP_SIAN_URL);
+async function nuovoDaop(dati) {
+  try {
+    const r = await API.daopIns({ stabilimento_id: S.stabId, dati });
+    S.daop = [r, ...(S.daop || []).filter(x => x.id !== r.id)]; save();
+    if (V.view === 'flow') { while (hist.length && hist[hist.length - 1].view === 'flow') hist.pop(); V = hist.pop() || { view: 'home' }; }
+    go({ view: 'daopShow', id: r.id }); msg('Bozza DAOP pronta', 'ok');
+  } catch (e) { msg(/connessione/.test(errMsg(e)) ? 'Per preparare il DAOP serve la connessione' : errMsg(e), 'err'); }
+}
+async function aggiornaDaop(r, row, ok) {
+  try { const x = await API.daopUpd(r.id, row); Object.assign(r, x); save(); if (ok) msg(ok, 'ok'); return true; } catch (e) { msg(errMsg(e), 'err'); return false; }
+}
+function vDaop(m) {
+  const canW = S.me && ['admin', 'operatore', 'frantoiano'].includes(S.me.ruolo);
+  const rows = (S.daop || []).filter(r => r.stabilimento_id === S.stabId);
+  m.innerHTML = (canW ? `<button class="big gold" id="dN" style="width:100%">+ Nuovo DAOP</button>` : '') + `<p class="hint">Prepari qui il documento di trasporto e lo emetti sul portale SIAN copiando i campi. Puoi anche aprire un'uscita in «Registrazioni» e toccare «Prepara DAOP».</p>` +
+    (rows.length ? rows.map(r => `<button class="op" data-d="${r.id}" style="margin-bottom:10px"><span class="d"><b>${esc((r.dati.destinatario || {}).rs || 'Senza destinatario')}</b><small>${esc(daopRiassunto(r.dati))}${r.numero_sian ? ' · n. ' + esc(r.numero_sian) : ''}</small></span><span class="st ${{ bozza: 'p', emesso: 's', accettato: 's', rifiutato: 'e' }[r.stato]}">${DAOP_STATI[r.stato]}</span></button>`).join('') : `<div class="empty">Nessun DAOP.</div>`);
+  if ($('#dN')) $('#dN').onclick = () => startFlow('daop');
+  m.querySelectorAll('[data-d]').forEach(b => b.onclick = () => go({ view: 'daopShow', id: b.dataset.d }));
+  bar(null);
+  if (!V.loaded) { V.loaded = true; API.daopList(S.stabId).then(r => { S.daop = r; save(); if (V.view === 'daop') render(); }).catch(() => {}); }
+}
+const setPath = (o, k, v) => { const p = k.split('.'); let x = o; for (const s of p.slice(0, -1)) x = x[s]; x[p[p.length - 1]] = v; };
+function vDaopShow(m) {
+  const r = (S.daop || []).find(x => x.id === V.id); if (!r) { if (!back()) home(); return; }
+  const d = r.dati, chk = daopCheck(d), bozza = r.stato === 'bozza', errK = new Map(chk.err.map(e => [e.k, e.msg]));
+  const vals = [];
+  const sez = daopRighe(d).map(([s, rr]) => `<p class="sec-t">${esc(s)}</p><div class="cpl">${rr.map(([l, v, k]) => {
+    const val = String(v ?? '').trim(), i = vals.push(val) - 1, e = bozza && k && errK.get(k);
+    return `<div class="r ${e ? 'bad' : ''}"><div><span>${esc(l)}</span><b>${val ? esc(val) : '—'}</b></div>${val ? `<button class="cpb" data-cp="${i}">Copia</button>` : '<i></i>'}${e ? `<p class="er">${esc(e.replace(/^[^:]+: /, ''))}</p><input class="inp" data-ek="${k}" value="${esc(val)}" ${k.endsWith('.cf') ? 'autocapitalize="characters"' : ''}><button class="cpb ok" data-sv="${k}">Salva</button>` : ''}</div>`;
+  }).join('')}</div>`).join('');
+  const testa = bozza ? '' : `<div class="${r.stato === 'rifiutato' ? 'warn' : 'okbox'}"><b>DAOP n. ${esc(r.numero_sian)}</b><br>emesso il ${esc(String(r.data_emissione).split('-').reverse().join('/'))} · ${DAOP_STATI[r.stato]}${r.esito_motivo ? '<br>Motivo: ' + esc(r.esito_motivo) : ''}</div>`;
+  const oraW = chk.warn.find(w => w.k === 'trasporto.ora');
+  m.innerHTML = testa + (bozza && chk.err.length ? `<div class="warn"><b>Da completare prima di emetterlo:</b> ${chk.err.length} ${chk.err.length === 1 ? 'campo' : 'campi'} in rosso qui sotto.</div>` : '') +
+    (bozza && oraW ? `<div class="warn">${esc(oraW.msg)}<button class="big gold" id="ora15" style="width:100%;margin-top:10px">Partenza tra 15 minuti</button></div>` : '') +
+    chk.warn.filter(w => w !== oraW).map(w => `<div class="warn">${esc(w.msg)}</div>`).join('') +
+    (bozza && !chk.err.length ? `<div class="okbox">Sul portale SIAN: entra con SPID → DAOP → <b>Inserimento DAOP</b>. Scegli azienda e stabilimento, poi copia i campi uno alla volta. Infine «Genera DAOP».</div>` : '') + sez +
+    (bozza ? `<button class="big red" id="dDel" style="width:100%;margin-top:24px">${V.sure ? 'Tocca ancora per eliminare' : 'Elimina bozza'}</button>` : '');
+  m.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => copia(vals[+b.dataset.cp]));
+  m.querySelectorAll('[data-sv]').forEach(b => b.onclick = async () => { const k = b.dataset.sv, el = m.querySelector(`[data-ek="${k}"]`); let v = el.value.trim(); if (/\.(cf|targa)$/.test(k)) v = v.toUpperCase(); const nd = JSON.parse(JSON.stringify(d)); setPath(nd, k, v); if (await aggiornaDaop(r, { dati: nd }, 'Salvato ✓')) render(); });
+  if ($('#ora15')) $('#ora15').onclick = async () => { const nd = JSON.parse(JSON.stringify(d)); nd.trasporto.ora = oraTra(15); if (await aggiornaDaop(r, { dati: nd }, 'Ora aggiornata ✓')) render(); };
+  if ($('#dDel')) $('#dDel').onclick = async () => { if (!V.sure) { V.sure = true; return render(); } try { await API.daopDel(r.id); S.daop = S.daop.filter(x => x.id !== r.id); save(); if (!back()) home(); msg('Bozza eliminata', 'ok'); } catch (e) { msg(errMsg(e), 'err'); } };
+  bar(bozza ? [{ t: 'Apri SIAN', cls: 'sec', fn: apriSian }, { t: 'Ho emesso il DAOP', dis: chk.err.length > 0, fn: () => go({ view: 'daopEmit', id: r.id }) }]
+    : r.stato === 'emesso' ? [{ t: 'Apri SIAN', cls: 'sec', fn: apriSian }, { t: 'Esito del destinatario', fn: () => go({ view: 'daopEsito', id: r.id }) }] : null);
+}
+function vDaopEmit(m) {
+  const r = (S.daop || []).find(x => x.id === V.id); if (!r) { if (!back()) home(); return; }
+  m.innerHTML = `<p class="q">Numero del DAOP</p><p class="hint">Quello che il SIAN ha assegnato dopo «Genera DAOP». Lo trovi in alto nel riepilogo e sul PDF.</p><input class="inp" id="tx" maxlength="40" autocapitalize="characters" autocomplete="off">
+    <div class="sum" style="margin-top:14px"><div><span>Data di emissione</span><b>${today()}</b></div></div>`;
+  setTimeout(() => $('#tx').focus(), 50);
+  bar([{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }, { t: 'SALVA', fn: async () => { const n = $('#tx').value.trim(); if (!n) return msg('Scrivi il numero del DAOP', 'err');
+    if (await aggiornaDaop(r, { stato: 'emesso', numero_sian: n, data_emissione: riepIso(new Date()) }, 'DAOP registrato ✓')) { back(); render(); } } }]);
+}
+function vDaopEsito(m) {
+  const r = (S.daop || []).find(x => x.id === V.id); if (!r) { if (!back()) home(); return; }
+  const e = V.es || '';
+  m.innerHTML = `<p class="q">Il destinatario ha accettato la merce?</p><div class="list"><button class="pick ${e === 'accettato' ? 'sel' : ''}" data-v="accettato">Accettata<span class="ck">${e === 'accettato' ? '✓' : ''}</span></button><button class="pick ${e === 'rifiutato' ? 'sel' : ''}" data-v="rifiutato">Rifiutata<span class="ck">${e === 'rifiutato' ? '✓' : ''}</span></button></div>` +
+    (e === 'rifiutato' ? `<label class="lb">Motivo del rifiuto</label><input class="inp" id="mot" maxlength="500" value="${esc(V.mot || '')}">` : '');
+  m.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { V.mot = $('#mot') ? $('#mot').value : V.mot; V.es = b.dataset.v; render(); });
+  bar([{ t: 'Indietro', cls: 'sec', fn: () => { if (!back()) home(); } }, { t: 'SALVA', dis: !e, fn: async () => { const mot = $('#mot') ? $('#mot').value.trim() : ''; if (e === 'rifiutato' && !mot) return msg('Scrivi il motivo del rifiuto', 'err');
+    if (await aggiornaDaop(r, { stato: e, esito_motivo: e === 'rifiutato' ? mot : null }, 'Esito registrato ✓')) { back(); render(); } } }]);
 }
 
 /* ---------- impostazioni ---------- */
@@ -727,7 +1283,7 @@ function vWait(m) {
 (async () => {
   V = { view: S.user ? 'home' : 'login' };
   render();
-  try { const ok = await refresh(); if (!ok) { S.user = null; save(); V = { view: 'login' }; } }
+  try { const ok = await refresh(); if (!ok) { S.user = null; save(); V = { view: 'login' }; } else if (V.view === 'login') V = { view: 'home' }; }
   catch (e) { online = false; if (S.user) S.syncErr = errMsg(e); }
   render();
   sync();
