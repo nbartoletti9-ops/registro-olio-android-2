@@ -12,8 +12,8 @@
    PICTURE: i quattro tasti delle operazioni quotidiane sono la schermata
    COLOUR and TYPE: oliva scuro, giallo olio, colori pieni per tasto; caratteri di sistema grandi
    LAYOUT: una colonna, una domanda per schermata, tasto principale sempre in basso */
-:root{--bg:#f3f1e8;--ink:#1b2109;--mut:#5a614a;--ol:#2f3c12;--gold:#e0a800;--ok:#1f7a2e;--err:#b3261e;--card:#fff;--line:#d7d2bf;
---t1:#2e7d32;--t2:#b26a00;--t3:#1565c0;--t4:#6a3d9a;--t5:#455a64}
+:root{--bg:#f4f1e6;--ink:#1b2109;--mut:#5a614a;--ol:#2f3c12;--gold:#e0a800;--ok:#1f7a2e;--err:#b3261e;--card:#fff;--line:#ddd5b8;
+--t1:#4a6b1e;--t2:#e0b000;--t3:#2f6058;--t4:#6e4a2a;--t5:#4d5545}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:20px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
@@ -29,9 +29,11 @@ main{padding:16px;max-width:640px;margin:auto;padding-bottom:140px}
 .tile svg{width:56px;height:56px;flex:none}
 .tile small{display:block;font-size:17px;font-weight:500;opacity:.92}
 .t1{background:var(--t1)}.t2{background:var(--t2)}.t3{background:var(--t3)}.t4{background:var(--t4)}.t5{background:var(--t5)}
+/* Molitura in giallo olio: scritte e icona scure, il bianco sul giallo non si legge */
+.tile.t2{color:#1b2109}.tile.t2 small{opacity:.85}.tile.t2 svg *{stroke:#1b2109}.tile.t2 svg [fill^="rgba"]{fill:rgba(0,0,0,.12)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
 .sq{border:2px solid var(--line);background:var(--card);border-radius:20px;min-height:96px;font-size:20px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px}
-.sq b{font-size:30px;color:var(--ol)}
+.sq b{font-size:30px;color:#7a5a00}
 .q{font-size:28px;font-weight:800;margin:6px 0 4px;line-height:1.2}
 .hint{color:var(--mut);font-size:18px;margin:0 0 14px}
 .steps{display:flex;gap:6px;margin:0 0 14px}.steps i{flex:1;height:8px;border-radius:4px;background:var(--line)}.steps i.on{background:var(--gold)}
@@ -115,7 +117,7 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 .blk{background:var(--errb);border:3px solid var(--err);border-radius:18px;padding:16px;font-size:19px}.blk p{margin:0 0 8px}.blk p:last-child{margin:0}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seg button{min-height:60px;border:3px solid var(--line);border-radius:14px;background:var(--card);font-size:18px;font-weight:700}.seg button[aria-pressed=true]{border-color:var(--gold);background:var(--sel)}
 :root[data-tema=scuro]{color-scheme:dark;--bg:#14170d;--ink:#eeeddf;--mut:#aeb29b;--ol:#1f2810;--gold:#e0b52e;--ok:#3f9e4e;--err:#e2655a;--card:#20241a;--line:#3a4030;
-  --t1:#2f7d34;--t2:#a96500;--t3:#2a68b0;--t4:#7048a0;--t5:#4f6571;--sel:#3a3314;--fn:#2b3021;--secb:#30352a;--chipb:#2f3a18;--warnb:#3a3214;--warnl:#7a6420;--errb:#3d1f1b;--okb:#1d3018}
+  --t1:#4a6b1e;--t2:#e0b000;--t3:#2f6058;--t4:#6e4a2a;--t5:#4d5545;--sel:#3a3314;--fn:#2b3021;--secb:#30352a;--chipb:#2f3a18;--warnb:#3a3214;--warnl:#7a6420;--errb:#3d1f1b;--okb:#1d3018}
 :root[data-tema=scuro] .chip.on{background:#a8c25a;border-color:#a8c25a;color:#14170d}
 :root[data-tema=scuro] .sq b,:root[data-tema=scuro] .kc b,:root[data-tema=scuro] .op .c,:root[data-tema=scuro] .sum .cod,:root[data-tema=scuro] .aiRow .sq.ai svg{color:#c3d887}
 :root[data-tema=scuro] .st.p,:root[data-tema=scuro] .st.w{background:#3d3210;color:#f0cf6a}:root[data-tema=scuro] .st.s{background:#1d3a1d;color:#8fd18f}:root[data-tema=scuro] .st.e{background:#3a1d19;color:#ff9b8f}
