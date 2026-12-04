@@ -22,6 +22,9 @@ import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.speech.RecognizerIntent;
+import org.json.JSONObject;
+import java.util.ArrayList;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -40,6 +43,9 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FILE = 1;
     private static final int REQ_NOTIFICHE = 2;
+    private static final int REQ_FOTO = 3;
+    private static final int REQ_VOCE = 4;
+    private Uri fotoUri;
     private static final String CANALE = "avvisi";
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
@@ -81,6 +87,23 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
                 fileCb = callback;
+                // <input capture>: si apre direttamente la fotocamera; la foto è salvata in Immagini/RegistroOlio
+                if (params.isCaptureEnabled()) {
+                    try {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "RegistroOlio_" + System.currentTimeMillis() + ".jpg");
+                        v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                        v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/RegistroOlio");
+                        fotoUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        cam.putExtra(MediaStore.EXTRA_OUTPUT, fotoUri);
+                        cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        startActivityForResult(cam, REQ_FOTO);
+                        return true;
+                    } catch (Exception e) {
+                        // nessuna fotocamera disponibile: si passa alla scelta del file
+                    }
+                }
                 try {
                     Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                     i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -120,6 +143,22 @@ public class MainActivity extends Activity {
             fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
             fileCb = null;
         }
+        if (requestCode == REQ_FOTO && fileCb != null) {
+            if (resultCode == RESULT_OK && fotoUri != null) fileCb.onReceiveValue(new Uri[]{fotoUri});
+            else {
+                if (fotoUri != null) try { getContentResolver().delete(fotoUri, null, null); } catch (Exception ignored) { }
+                fileCb.onReceiveValue(null);
+            }
+            fileCb = null; fotoUri = null;
+        }
+        if (requestCode == REQ_VOCE) {
+            String testo = null;
+            if (resultCode == RESULT_OK && data != null) {
+                ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (r != null && !r.isEmpty()) testo = r.get(0);
+            }
+            web.evaluateJavascript("window.onVoce && window.onVoce(" + (testo == null ? "null" : JSONObject.quote(testo)) + ")", null);
+        }
     }
 
     private void apriEsterno(String url) {
@@ -158,6 +197,18 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return e.toString();
             }
+        }
+
+        /** Avvia il riconoscimento vocale in italiano; il testo arriva a window.onVoce(testo). Ritorna "ok" o il motivo. */
+        @JavascriptInterface
+        public String ascolta(String suggerimento) {
+            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "it-IT");
+            i.putExtra(RecognizerIntent.EXTRA_PROMPT, suggerimento == null ? "Dimmi il movimento" : suggerimento);
+            if (i.resolveActivity(getPackageManager()) == null) return "riconoscimento vocale non disponibile su questo telefono";
+            runOnUiThread(() -> startActivityForResult(i, REQ_VOCE));
+            return "ok";
         }
 
         /** Copia un testo negli appunti del telefono. Ritorna "ok" o l'errore. */
