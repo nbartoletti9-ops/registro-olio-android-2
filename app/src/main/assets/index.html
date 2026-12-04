@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2f3c12">
 <title>Registro Olio</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20130%20130%22%3E%3Crect%20width%3D%22130%22%20height%3D%22130%22%20rx%3D%2230%22%20fill%3D%22%232f3c12%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2222%22%20width%3D%2274%22%20height%3D%2288%22%20rx%3D%228%22%20fill%3D%22%23d9a400%22/%3E%3Crect%20x%3D%2228%22%20y%3D%2222%22%20width%3D%2214%22%20height%3D%2288%22%20rx%3D%226%22%20fill%3D%22%23a87f00%22/%3E%3Cpath%20d%3D%22M74%2038C74%2038%2055%2061%2055%2074a19%2019%200%200%200%2038%200C93%2061%2074%2038%2074%2038Z%22%20fill%3D%22%232f3c12%22/%3E%3Cpath%20d%3D%22M64%2081C67%2070%2078%2063%2089%2062C86%2074%2077%2081%2064%2081Z%22%20fill%3D%22%23a8c25a%22/%3E%3C/svg%3E">
 <style>
 /* VOICE: attrezzo da lavoro, leggibile al sole e con le mani sporche
    IDEA: la pulsantiera di una macchina del frantoio: pochi tasti enormi, colori che non si confondono
@@ -129,6 +130,7 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 
 .tkg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tkc{background:var(--card);border:3px solid var(--line);border-radius:18px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}.tkc.bad{border-color:var(--err)}.tkc svg{width:96px;height:auto}.tkc b{font-size:20px}.tkc span{font-size:19px;font-weight:700}.tkc small{color:var(--mut);font-size:14px}
 .sum .neg{color:var(--err)}
+.logo{width:72px;height:72px;display:block;margin:4px 0 14px}
 </style>
 </head>
 <body>
@@ -1687,7 +1689,7 @@ function vChoose(m) {
 /* ---------- accesso ---------- */
 function vLogin(m) {
   const mode = V.mode || 'login', reg = mode === 'signup', rst = mode === 'reset';
-  m.innerHTML = `<p class="q">${reg ? 'Crea il tuo account' : rst ? 'Password dimenticata' : 'Accedi'}</p>
+  m.innerHTML = `<svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" aria-hidden="true"><rect width="130" height="130" rx="30" fill="#2f3c12"/><rect x="28" y="22" width="74" height="88" rx="8" fill="#d9a400"/><rect x="28" y="22" width="14" height="88" rx="6" fill="#a87f00"/><path d="M74 38C74 38 55 61 55 74a19 19 0 0 0 38 0C93 61 74 38 74 38Z" fill="#2f3c12"/><path d="M64 81C67 70 78 63 89 62C86 74 77 81 64 81Z" fill="#a8c25a"/></svg><p class="q">${reg ? 'Crea il tuo account' : rst ? 'Password dimenticata' : 'Accedi'}</p>
     <p class="hint">${reg ? 'Dopo la registrazione lo studio deve approvare l\'account e assegnarti la tua azienda.' : rst ? 'Ti mandiamo un\'email per scegliere una nuova password.' : 'Usa l\'email e la password del gestionale Registro Olio.'}</p>
     ${reg ? '<label class="lb">Nome</label><input class="inp" id="lN" autocomplete="given-name"><label class="lb">Cognome</label><input class="inp" id="lC" autocomplete="family-name"><label class="lb">Telefono</label><input class="inp" id="lT" inputmode="tel">' : ''}
     <label class="lb">Email</label><input class="inp" id="lE" type="email" autocomplete="email" autocapitalize="none">
