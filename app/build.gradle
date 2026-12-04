@@ -2,6 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
+// Firma fissa: il file della chiave e le password arrivano dai «Secrets» del repository GitHub
+// (FIRMA_KEYSTORE_BASE64, FIRMA_STORE_PASSWORD, FIRMA_KEY_PASSWORD, FIRMA_ALIAS), mai dai file del progetto.
+def firmaFile = System.getenv('FIRMA_KEYSTORE_FILE')
+// Numero di versione: cresce da solo a ogni compilazione su GitHub, così il telefono riconosce l'aggiornamento.
+def numeroBuild = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+
 android {
     namespace 'it.registroolio.app'
     compileSdk 35
@@ -10,13 +16,25 @@ android {
         applicationId 'it.registroolio.app'
         minSdk 29          // Android 10 o successivo
         targetSdk 35
-        versionCode 1
-        versionName '0.1'
+        versionCode 100 + numeroBuild
+        versionName "1.0.${numeroBuild}"
+    }
+
+    signingConfigs {
+        fissa {
+            if (firmaFile) {
+                storeFile file(firmaFile)
+                storePassword System.getenv('FIRMA_STORE_PASSWORD')
+                keyAlias System.getenv('FIRMA_ALIAS')
+                keyPassword System.getenv('FIRMA_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            if (firmaFile) signingConfig signingConfigs.fissa
         }
     }
 
