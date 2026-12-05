@@ -992,12 +992,14 @@ function home() { hist.length = 0; V = { view: 'home' }; render(); window.scroll
 function back() { if (hist.length) { V = hist.pop(); render(); return true; } return false; }
 window.androidBack = () => { if (closeMenu()) return; if (!back() && window.AndroidBridge) AndroidBridge.exitApp(); };
 let msgT;
-// vibrazione quando qualcosa è sbagliato: Android (app) col vibratore del telefono,
-// iPhone (Safari, iOS 18+) con l'impulso dell'interruttore di sistema, che parte solo dopo un tocco sullo schermo
-function vibra() {
+// vibrazione quando qualcosa è sbagliato (si spegne in Impostazioni). Ritorna cosa è successo.
+// Android (app): vibratore del telefono. iPhone: Safari non lo permette; si prova l'impulso dell'interruttore
+// di sistema (iOS 18+, solo dopo un tocco), che Apple ha bloccato in alcune versioni recenti.
+function vibra(prova) {
+  if (!prova && S && S.cfg && S.cfg.noVibra) return 'spenta';
   try {
-    if (window.AndroidBridge && AndroidBridge.vibra) return AndroidBridge.vibra();
-    if (navigator.vibrate) return navigator.vibrate([80, 70, 80]);
+    if (window.AndroidBridge) return AndroidBridge.vibra ? String(AndroidBridge.vibra() || 'ok') : 'app vecchia';
+    if (navigator.vibrate) return navigator.vibrate([80, 70, 80]) ? 'ok' : 'non permessa';
     const colpo = () => {
       const l = document.createElement('label'), i = document.createElement('input');
       i.type = 'checkbox'; i.setAttribute('switch', ''); l.append(i); l.style.display = 'none';
@@ -1005,7 +1007,8 @@ function vibra() {
       document.body.append(l); l.click(); l.remove();
     };
     colpo(); setTimeout(colpo, 150);
-  } catch (e) {}
+    return 'iphone';
+  } catch (e) { return String(e.message || e); }
 }
 function msg(t, kind = '') {
   if (kind === 'err') vibra();
@@ -1678,11 +1681,21 @@ function vSettings(m) {
     <p class="sec-t">Aspetto</p>
     <label class="lb">Tema dei colori</label><div class="seg">${[['auto', 'Automatico'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']].map(([k, l]) => `<button data-tema="${k}" aria-pressed="${(c.tema || 'auto') === k}">${l}</button>`).join('')}</div>
     <label class="tog"><input type="checkbox" id="sMan" ${c.mancino ? 'checked' : ''}> Uso con la mano sinistra</label><p class="hint" style="margin-top:6px">Sposta a sinistra il tasto principale, il menu e le spunte.</p>
+    <label class="tog"><input type="checkbox" id="sVib" ${c.noVibra ? '' : 'checked'}> Vibrazione sugli errori</label>
+    <button class="big sec" id="pVib" style="width:100%;margin-top:10px">Prova vibrazione</button>
     <p class="sec-t">Dati dal gestionale</p><p class="hint">Fornitori/clienti: ${S.sogg.length} · Silos: ${S.silos.length} · Lotti: ${S.lotti.length}. Si aggiungono e si modificano dal gestionale.</p>
     <button class="big gold" id="upd" style="width:100%">Aggiorna dati</button>
     <button class="big red" id="out" style="width:100%;margin-top:24px">Esci dall'account</button>`;
   const keep = () => { const mv = $('#sMac').value; Object.assign(c, { macro: mv === 'dop' ? '1' : mv, dop: mv === 'dop' ? ($('#sDop') ? $('#sDop').value : c.dop) : '', bio: $('#sBio').checked, freddo: $('#sFr').checked, mancino: $('#sMan').checked }); save(); applyLook(); };
   ['#sBio', '#sFr', '#sMan'].forEach(s => $(s).onchange = keep);
+  $('#sVib').onchange = () => { c.noVibra = !$('#sVib').checked; save(); };
+  $('#pVib').onclick = () => {
+    const r = vibra(true);
+    msg(r === 'ok' ? 'Vibrazione inviata. Se non l\'hai sentita, controlla nel telefono: Impostazioni → Suoni e vibrazione → intensità della vibrazione'
+      : r === 'app vecchia' ? 'L\'app installata non ha ancora la vibrazione: installa il nuovo APK'
+      : r === 'iphone' ? 'Su iPhone la vibrazione dalle app web funziona solo con alcune versioni di iOS: se non l\'hai sentita, il tuo iPhone non la permette'
+      : 'Vibrazione non disponibile: ' + r, 'ok');
+  };
   $('#sMac').onchange = () => { V.dopOn = $('#sMac').value === 'dop'; keep(); render(); };
   if ($('#sDop')) $('#sDop').onchange = keep;
   m.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => { c.tema = b.dataset.tema; save(); applyLook(); render(); });
@@ -1691,7 +1704,7 @@ function vSettings(m) {
   $('#out').onclick = async () => {
     if (S.queue.length && !V.sure) { V.sure = true; return msg(`Hai ${S.queue.length} registrazioni non ancora inviate: tocca di nuovo per uscire comunque`, 'err'); }
     try { await API.signOut(); } catch (e) {}
-    const cfg = { macro: c.macro, dop: c.dop, bio: c.bio, freddo: c.freddo, tema: c.tema, mancino: c.mancino }; S = { cfg: Object.assign({}, cfg), sogg: [], silos: [], lotti: [], queue: [], lqueue: [], ops: [], stabs: [] }; save();
+    const cfg = { macro: c.macro, dop: c.dop, bio: c.bio, freddo: c.freddo, tema: c.tema, mancino: c.mancino, noVibra: c.noVibra }; S = { cfg: Object.assign({}, cfg), sogg: [], silos: [], lotti: [], queue: [], lqueue: [], ops: [], stabs: [] }; save();
     hist.length = 0; V = { view: 'login' }; render();
   };
   bar(null);

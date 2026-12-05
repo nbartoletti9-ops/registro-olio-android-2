@@ -15,6 +15,8 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.media.AudioAttributes;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -226,9 +228,9 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** Vibrazione di errore: due colpi brevi. */
+        /** Vibrazione di errore: due colpi brevi. Ritorna "ok" o il motivo. */
         @JavascriptInterface
-        public void vibra() {
+        public String vibra() {
             try {
                 Vibrator v;
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -237,9 +239,15 @@ public class MainActivity extends Activity {
                 } else {
                     v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
                 }
-                if (v == null || !v.hasVibrator()) return;
-                v.vibrate(VibrationEffect.createWaveform(new long[]{0, 80, 70, 80}, -1));
-            } catch (Exception ignored) { }
+                if (v == null || !v.hasVibrator()) return "questo telefono non ha il vibratore";
+                VibrationEffect ef = VibrationEffect.createWaveform(new long[]{0, 90, 70, 90}, -1);
+                // come una notifica: Android la lascia passare anche quando la vibrazione "multimediale" è spenta
+                if (Build.VERSION.SDK_INT >= 33) v.vibrate(ef, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION));
+                else v.vibrate(ef, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+                return "ok";
+            } catch (Exception e) {
+                return e.toString();
+            }
         }
 
         @JavascriptInterface
