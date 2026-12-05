@@ -81,7 +81,7 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 .tile:disabled{opacity:.45}
 .badge{background:var(--gold);color:#1b2109;border-radius:999px;padding:2px 10px;font-size:18px;margin-left:6px}
 .menu{position:fixed;inset:0;z-index:20;background:rgba(20,26,8,.45)}
-.mbox{position:absolute;top:76px;right:10px;left:10px;max-width:520px;margin-left:auto;background:var(--card);border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:hidden}
+.mbox{position:absolute;top:76px;right:10px;left:10px;max-width:520px;margin-left:auto;background:var(--card);border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:calc(100% - 86px - env(safe-area-inset-bottom))}
 .mbox button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:16px 20px;min-height:76px}
 .mbox button:last-child{border:0}.mbox b{display:block;font-size:22px}.mbox small{color:var(--mut);font-size:16px}
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -133,11 +133,13 @@ label.lb{display:block;font-weight:700;margin:16px 0 6px}
 .tkg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tkc{background:var(--card);border:3px solid var(--line);border-radius:18px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}.tkc.bad{border-color:var(--err)}.tkc svg{width:96px;height:auto}.tkc b{font-size:20px}.tkc span{font-size:19px;font-weight:700}.tkc small{color:var(--mut);font-size:14px}
 .sum .neg{color:var(--err)}
 .logo{width:72px;height:72px;display:block;margin:4px 0 14px}
-/* testo che si adatta ai riquadri: le parole lunghe vanno a capo, i valori su una riga si rimpiccioliscono */
-.tile,.pick,.op .d,.sum div,.warn,.okbox,.avb,.avd,.blk,.aicard,.mbox button,.kc,.tkc,.chip,.msg{overflow-wrap:break-word}
+/* testo che si adatta ai riquadri: prima si rimpicciolisce, solo se non basta va a capo o mostra «…» */
+.warn,.okbox,.avb,.avd,.blk,.aicard,.msg,.sum div,.op .d,.cpl .r{overflow-wrap:break-word}
 .sq b,.kc b,.tkc b,.tkc span,.avsq b,.sum b,.fit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .op .c,.st,.sync,.badge{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .display{white-space:nowrap;--fit-min:.35}.display small{font-size:.42em}
+.tile,.sq,.pick,.chip,.seg button,.big,.cpb,.mbox button,.tog,.kc span,.tkc small,.q,header h1{--fit-min:.55}
+.aiRow .sq.ai{gap:.6em}.aiRow .sq.ai svg{width:2em;height:2em}.tile{gap:.7em}.tile svg{width:2.15em;height:2.15em}
 </style>
 </head>
 <body>
@@ -990,7 +992,26 @@ function home() { hist.length = 0; V = { view: 'home' }; render(); window.scroll
 function back() { if (hist.length) { V = hist.pop(); render(); return true; } return false; }
 window.androidBack = () => { if (closeMenu()) return; if (!back() && window.AndroidBridge) AndroidBridge.exitApp(); };
 let msgT;
+// vibrazione quando qualcosa è sbagliato (si spegne in Impostazioni). Ritorna cosa è successo.
+// Android (app): vibratore del telefono. iPhone: Safari non lo permette; si prova l'impulso dell'interruttore
+// di sistema (iOS 18+, solo dopo un tocco), che Apple ha bloccato in alcune versioni recenti.
+function vibra(prova) {
+  if (!prova && S && S.cfg && S.cfg.noVibra) return 'spenta';
+  try {
+    if (window.AndroidBridge) return AndroidBridge.vibra ? String(AndroidBridge.vibra() || 'ok') : 'app vecchia';
+    if (navigator.vibrate) return navigator.vibrate([80, 70, 80]) ? 'ok' : 'non permessa';
+    const colpo = () => {
+      const l = document.createElement('label'), i = document.createElement('input');
+      i.type = 'checkbox'; i.setAttribute('switch', ''); l.append(i); l.style.display = 'none';
+      l.addEventListener('click', e => e.stopPropagation());
+      document.body.append(l); l.click(); l.remove();
+    };
+    colpo(); setTimeout(colpo, 150);
+    return 'iphone';
+  } catch (e) { return String(e.message || e); }
+}
 function msg(t, kind = '') {
+  if (kind === 'err') vibra();
   document.querySelectorAll('.msg').forEach(m => m.remove());
   const m = document.createElement('div'); m.className = 'msg ' + kind; m.textContent = t; document.body.append(m);
   clearTimeout(msgT); msgT = setTimeout(() => m.remove(), 2800);
@@ -1660,11 +1681,21 @@ function vSettings(m) {
     <p class="sec-t">Aspetto</p>
     <label class="lb">Tema dei colori</label><div class="seg">${[['auto', 'Automatico'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']].map(([k, l]) => `<button data-tema="${k}" aria-pressed="${(c.tema || 'auto') === k}">${l}</button>`).join('')}</div>
     <label class="tog"><input type="checkbox" id="sMan" ${c.mancino ? 'checked' : ''}> Uso con la mano sinistra</label><p class="hint" style="margin-top:6px">Sposta a sinistra il tasto principale, il menu e le spunte.</p>
+    <label class="tog"><input type="checkbox" id="sVib" ${c.noVibra ? '' : 'checked'}> Vibrazione sugli errori</label>
+    <button class="big sec" id="pVib" style="width:100%;margin-top:10px">Prova vibrazione</button>
     <p class="sec-t">Dati dal gestionale</p><p class="hint">Fornitori/clienti: ${S.sogg.length} · Silos: ${S.silos.length} · Lotti: ${S.lotti.length}. Si aggiungono e si modificano dal gestionale.</p>
     <button class="big gold" id="upd" style="width:100%">Aggiorna dati</button>
     <button class="big red" id="out" style="width:100%;margin-top:24px">Esci dall'account</button>`;
   const keep = () => { const mv = $('#sMac').value; Object.assign(c, { macro: mv === 'dop' ? '1' : mv, dop: mv === 'dop' ? ($('#sDop') ? $('#sDop').value : c.dop) : '', bio: $('#sBio').checked, freddo: $('#sFr').checked, mancino: $('#sMan').checked }); save(); applyLook(); };
   ['#sBio', '#sFr', '#sMan'].forEach(s => $(s).onchange = keep);
+  $('#sVib').onchange = () => { c.noVibra = !$('#sVib').checked; save(); };
+  $('#pVib').onclick = () => {
+    const r = vibra(true);
+    msg(r === 'ok' ? 'Vibrazione inviata. Se non l\'hai sentita, controlla nel telefono: Impostazioni → Suoni e vibrazione → intensità della vibrazione'
+      : r === 'app vecchia' ? 'L\'app installata non ha ancora la vibrazione: installa il nuovo APK'
+      : r === 'iphone' ? 'Su iPhone la vibrazione dalle app web funziona solo con alcune versioni di iOS: se non l\'hai sentita, il tuo iPhone non la permette'
+      : 'Vibrazione non disponibile: ' + r, 'ok');
+  };
   $('#sMac').onchange = () => { V.dopOn = $('#sMac').value === 'dop'; keep(); render(); };
   if ($('#sDop')) $('#sDop').onchange = keep;
   m.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => { c.tema = b.dataset.tema; save(); applyLook(); render(); });
@@ -1673,7 +1704,7 @@ function vSettings(m) {
   $('#out').onclick = async () => {
     if (S.queue.length && !V.sure) { V.sure = true; return msg(`Hai ${S.queue.length} registrazioni non ancora inviate: tocca di nuovo per uscire comunque`, 'err'); }
     try { await API.signOut(); } catch (e) {}
-    const cfg = { macro: c.macro, dop: c.dop, bio: c.bio, freddo: c.freddo, tema: c.tema, mancino: c.mancino }; S = { cfg: Object.assign({}, cfg), sogg: [], silos: [], lotti: [], queue: [], lqueue: [], ops: [], stabs: [] }; save();
+    const cfg = { macro: c.macro, dop: c.dop, bio: c.bio, freddo: c.freddo, tema: c.tema, mancino: c.mancino, noVibra: c.noVibra }; S = { cfg: Object.assign({}, cfg), sogg: [], silos: [], lotti: [], queue: [], lqueue: [], ops: [], stabs: [] }; save();
     hist.length = 0; V = { view: 'login' }; render();
   };
   bar(null);
@@ -1741,32 +1772,51 @@ function vWait(m) {
 
 </script>
 <script>
-/* ---- adatta il testo ai riquadri: se un valore non entra, riduce il carattere (di base fino al 60%, minimo 11px; --fit-min per cambiarlo) ---- */
+/* ---- adatta il testo ai riquadri ----
+   RIGHE: valori su una riga (numeri, codici): se non entrano si rimpiccioliscono, al minimo mostrano «…»
+   RIQUADRI: tasti e schede con testo su più righe: se una parola non entra si rimpicciolisce tutto il testo,
+   al minimo la parola va a capo. Il minimo è il 60% (o --fit-min) della dimensione normale, mai sotto 11px. */
 (function () {
-  const SEL = '.sq b,.kc b,.tkc b,.tkc span,.avsq b,.sum b,.op .c,.st,.sync,.badge,.display,.fit';
+  const RIGHE = '.sq b,.kc b,.tkc b,.tkc span,.avsq b,.sum b,.op .c,.st,.sync,.badge,.display,.fit';
+  const RIQUADRI = '.tile,.sq,.pick,.chip,.seg button,.big,.cpb,.mbox button,.tog,.kc span,.tkc small,.q,header h1';
   const rng = document.createRange();
-  const esce = el => {
-    if (el.scrollWidth > el.clientWidth) return true;
-    const cs = getComputedStyle(el); rng.selectNodeContents(el);
-    const box = el.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((t, k) => t + parseFloat(cs[k]), 0);
-    return rng.getBoundingClientRect().width > box + 0.05;
+  const lati = el => {
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el), px = k => parseFloat(cs[k]) || 0;
+    return [r.left + px('borderLeftWidth') + px('paddingLeft'), r.right - px('borderRightWidth') - px('paddingRight')];
   };
-  function adatta(el) {
+  // RIQUADRI: controlla che ogni pezzo di testo e ogni icona stia dentro i margini interni (le RIGHE si regolano da sole)
+  const sporge = el => {
+    const [L, R] = lati(el), fuori = q => q.width > 0 && (q.left < L - 0.5 || q.right > R + 0.5);
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!n.data.trim()) continue;
+      const r1 = n.parentElement.closest(RIGHE); if (r1 && el.contains(r1) && r1 !== el) continue;
+      rng.selectNodeContents(n); if (fuori(rng.getBoundingClientRect())) return true;
+    }
+    return [...el.querySelectorAll('svg')].some(v => !v.parentElement.closest('svg') && fuori(v.getBoundingClientRect()));
+  };
+  const esce = (el, riquadro) => {
+    if (riquadro) return sporge(el);
+    if (el.scrollWidth > el.clientWidth) return true;
+    const [L, R] = lati(el); rng.selectNodeContents(el);
+    return rng.getBoundingClientRect().width > R - L + 0.05;
+  };
+  function adatta(el, riquadro) {
     const cs = getComputedStyle(el), base = parseFloat(cs.fontSize);
     const min = Math.max(11, base * (parseFloat(cs.getPropertyValue('--fit-min')) || 0.6));
     el.style.fontSize = min + 'px';
-    if (esce(el)) return; // nemmeno al minimo: resta piccolo e mostra «…»
+    if (esce(el, riquadro)) { if (riquadro) el.style.overflowWrap = 'anywhere'; return; }
     let lo = min, hi = base;
-    for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; el.style.fontSize = m + 'px'; if (esce(el)) hi = m; else lo = m; }
+    for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; el.style.fontSize = m + 'px'; if (esce(el, riquadro)) hi = m; else lo = m; }
     el.style.fontSize = Math.floor(lo * 10) / 10 + 'px';
   }
-  function tutti() {
-    const els = [...document.querySelectorAll(SEL)];
-    els.forEach(el => { if (el.dataset.fit) { el.style.fontSize = ''; delete el.dataset.fit; } });
-    els.filter(el => el.clientWidth > 0 && esce(el)).forEach(el => { el.dataset.fit = '1'; adatta(el); });
+  function giro(sel, riquadro) {
+    const els = [...document.querySelectorAll(sel)];
+    els.forEach(el => { if (el.dataset.fit) { el.style.fontSize = ''; el.style.overflowWrap = ''; delete el.dataset.fit; } });
+    els.filter(el => el.clientWidth > 0 && esce(el, riquadro)).forEach(el => { el.dataset.fit = '1'; adatta(el, riquadro); });
   }
   let att = 0;
-  const pianifica = () => { if (!att) att = requestAnimationFrame(() => { att = 0; tutti(); }); };
+  const pianifica = () => { if (!att) att = requestAnimationFrame(() => { att = 0; giro(RIQUADRI, true); giro(RIGHE, false); }); };
   new MutationObserver(pianifica).observe(document.body, { childList: true, subtree: true, characterData: true });
   addEventListener('resize', pianifica);
   window.adattaTesto = pianifica;
