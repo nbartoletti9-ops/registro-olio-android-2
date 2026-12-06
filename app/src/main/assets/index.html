@@ -1364,10 +1364,29 @@ function vDetail(m) {
       else { try { await API.delOp(o.id); S.ops = S.ops.filter(x => x.id !== o.id); save(); } catch (e) { return msg(errMsg(e), 'err'); } }
       back(); msg('Eliminata', 'ok');
     }
-  }] : []), ...(canW && daopMerceDaMov(o) ? [{ t: 'Prepara DAOP', fn: () => { const { az, stab } = stabDati(); const x = daopDaMov(o, az, stab, S.sogg.map(s => s.row).filter(Boolean)); x.trasporto.ora = oraTra(15); nuovoDaop(x); } }] : [])];
+  }] : []), ...(o.campi && o.campi[8] && testoCliente(o) ? [{ t: 'Avvisa il cliente', cls: 'sec', fn: () => inviaTesto(testoCliente(o)) }] : []), ...(canW && daopMerceDaMov(o) ? [{ t: 'Prepara DAOP', fn: () => { const { az, stab } = stabDati(); const x = daopDaMov(o, az, stab, S.sogg.map(s => s.row).filter(Boolean)); x.trasporto.ora = oraTra(15); nuovoDaop(x); } }] : [])];
   bar(btns.length ? btns : null);
 }
 
+/* ---------- avviso al conferente/cliente: messaggio pronto da mandare con WhatsApp, SMS o email ---------- */
+function testoCliente(o) {
+  const f = o.campi || {}, q = n => (f[n] !== '' && f[n] != null && !isNaN(+f[n])) ? +f[n] : null;
+  const chi = f[8] ? soggName(f[8]) : '', st = stabCorr(), frantoio = (st && st.denominazione) || S.cfg.deno || '';
+  const quando = avvIt(o.data || ''), r = [];
+  if (q(10) != null) r.push(`abbiamo ricevuto le sue olive: ${fmt(q(10))} kg${f[5] ? ` (documento n. ${f[5]})` : ''}.`);
+  if (q(11) != null && q(23) != null) r.push(`abbiamo molito ${fmt(q(11))} kg di olive e ottenuto ${fmt(q(23))} kg di olio, con una resa del ${fmt(Math.round(q(23) / q(11) * 1000) / 10)}%.`);
+  else if (q(23) != null) r.push(`il suo olio è pronto: ${fmt(q(23))} kg.`);
+  else if (q(11) != null) r.push(`abbiamo molito ${fmt(q(11))} kg delle sue olive.`);
+  if (q(24) != null) r.push(`le abbiamo consegnato ${fmt(q(24))} kg di olio sfuso.`);
+  if (q(26) != null) r.push(`le abbiamo consegnato ${fmt(q(26))} litri di olio confezionato.`);
+  if (!r.length) return '';
+  return `Buongiorno${chi ? ' ' + chi : ''},\n${quando ? 'in data ' + quando + ' ' : ''}${r.map((x, i) => i ? x[0].toUpperCase() + x.slice(1) : x).join('\n')}\n\n${frantoio}`.trim();
+}
+function inviaTesto(t) {
+  if (window.AndroidBridge && AndroidBridge.condividi) { try { AndroidBridge.condividi(t); return; } catch (e) {} }
+  if (navigator.share) { navigator.share({ text: t }).catch(() => {}); return; }
+  apriUrl('https://wa.me/?text=' + encodeURIComponent(t));
+}
 /* ---------- invio ---------- */
 function vSend(m) {
   const n = S.queue.length;
