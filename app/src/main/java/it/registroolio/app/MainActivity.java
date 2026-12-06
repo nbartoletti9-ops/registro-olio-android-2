@@ -179,6 +179,19 @@ public class MainActivity extends Activity {
             if (url != null && url.startsWith("https://")) runOnUiThread(() -> apriEsterno(url));
         }
 
+        /** Condivide un testo con l'app scelta dall'utente (WhatsApp, SMS, email...). */
+        @JavascriptInterface
+        public void condividi(String testo) {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, testo);
+                    startActivity(Intent.createChooser(i, "Invia con"));
+                } catch (Exception ignored) { }
+            });
+        }
+
         /** Mostra una notifica di sistema (avvisi e scadenze). Toccandola si apre l'app. Ritorna "ok" o il motivo. */
         @JavascriptInterface
         public String notifica(String id, String titolo, String testo) {
